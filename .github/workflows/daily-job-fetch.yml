@@ -1,0 +1,52 @@
+name: LinkedIn Job Fetch (daily 10:00 IST)
+
+on:
+  schedule:
+    - cron: "30 4 * * *"   # 04:30 UTC = 10:00 AM IST (GitHub cron is UTC; runs can start a few minutes late)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: print the Slack message in the log, do not post"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linkedin-job-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Unit tests (scoring and parsing)
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore seen-jobs state
+        uses: actions/cache@v4
+        with:
+          path: .state
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+
+      - name: Fetch jobs and post to Slack
+        env:
+          LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: python scripts/job_fetch.py

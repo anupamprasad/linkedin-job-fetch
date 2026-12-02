@@ -1,0 +1,35 @@
+{
+  "name": "Anupam Prasad",
+  "profile_url": "https://www.linkedin.com/in/prasad-a/",
+  "current_title": "Delivery Manager Level 2 (Spinny)",
+  "years_experience": 15,
+  "location": "Noida, Uttar Pradesh, India",
+  "skills_target_hits": 11,
+  "searches": [
+    {"keywords": "Technical Program Manager", "location": "Noida, Uttar Pradesh, India", "remote": false},
+    {"keywords": "Technical Program Manager", "location": "India", "remote": true},
+    {"keywords": "Delivery Manager", "location": "Noida, Uttar Pradesh, India", "remote": false},
+    {"keywords": "Delivery Manager", "location": "India", "remote": true}
+  ],
+  "skill_groups": {
+    "Agile/Scrum": ["agile", "scrum", "kanban", "\\bsafe\\b"],
+    "Jira & delivery tools": ["jira", "confluence", "azure devops", "asana", "trello", "ms project"],
+    "Program/project mgmt": ["program management", "programme management", "project management", "delivery management", "roadmap", "release management", "release planning", "sprint", "milestone"],
+    "Stakeholder mgmt": ["stakeholder", "cross[- ]functional", "steering", "executive"],
+    "AI & automation": ["\\bai\\b", "automation", "\\bn8n\\b", "\\bllm", "generative", "\\bagents?\\b"],
+    "Engineering/CI-CD/cloud": ["ci/cd", "devops", "devsecops", "\\baws\\b", "cloud", "microservices", "\\bapis?\\b", "react", "mobile app"],
+    "QA & quality": ["\\bqa\\b", "quality assurance", "test automation", "testing"],
+    "Analytics/KPIs": ["analytics", "\\bkpis?\\b", "metrics", "dashboard"],
+    "Vendor/budget/risk": ["vendor", "budget", "risk", "\\braid\\b", "financial tracking"],
+    "Python & scripting": ["python", "scripting"]
+  },
+  "gap_patterns": [
+    {"pattern": "\\.net\\b", "penalty": 8, "label": ".NET"},
+    {"pattern": "embedded|firmware", "penalty": 12, "label": "embedded/firmware"},
+    {"pattern": "b\\.?tech in automotive|automotive engineering", "penalty": 12, "label": "automotive degree"},
+    {"pattern": "\\bpmp\\b|prince2", "penalty": 5, "label": "PMP/PRINCE2"},
+    {"pattern": "\\bsap\\b", "penalty": 6, "label": "SAP"},
+    {"pattern": "salesforce", "penalty": 5, "label": "Salesforce"}
+  ],
+  "industry_pattern": "fintech|gaming|saas|\\bai\\b|genai|\\bllm|automation|mobile"
+}
