@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Daily LinkedIn job fetch from PUBLIC (logged-out) pages -> Slack. No login, no cookie.
+Env: SLACK_WEBHOOK_URL, DRY_RUN=1 (print instead of posting)."""
+import datetime as dt
+import json
+import os
+import random
+import sys
+import time
+from pathlib import Path
+from urllib.parse import quote_plus
+
+import requests
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scoring as S  # noqa: E402
+
+BASE = "https://www.linkedin.com/jobs-guest/jobs/api/"
+H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-IN,en;q=0.9"}
+MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 14, 10, 50, 14, 2
+STATE = Path(".state/seen.json")
+
+
+class Blocked(Exception):
+    pass
+
+
+def tx(el):
+    return el.get_text(" ", strip=True) if el else ""
+
+
+def get(url):
+    time.sleep(random.uniform(2, 5))
+    r = requests.get(url, headers=H, timeout=30)
+    if r.status_code in (403, 429, 999) or "authwall" in r.url:
+        raise Blocked(f"HTTP {r.status_code}")
+    r.raise_for_status()
+    return BeautifulSoup(r.text, "html.parser")
+
+
+def parse_cards(soup, remote):
+    out = {}
+    for li in soup.select("li"):
+        d = li.select_one("[data-entity-urn]")
+        if not d:
+            continue
+        t = li.select_one("time")
+        age = S.parse_age_days(tx(t))
+        if t and t.get("datetime"):
+            age = (dt.date.today() - dt.date.fromisoformat(t["datetime"])).days
+        out[d["data-entity-urn"].split(":")[-1]] = {
+            "title": tx(li.select_one(".base-search-card__title")),
+            "company": tx(li.select_one(".base-search-card__subtitle")),
+            "location": tx(li.select_one(".job-search-card__location")),
+            "posted": tx(t) or "Not specified", "age": age, "remote": remote,
+            "salary": tx(li.select_one(".job-search-card__salary-info")) or "Not disclosed"}
+    return out
+
+
+def search():
+    cards = {}
+    for s in S.PROFILE["searches"]:
+        for p in range(PAGES):
+            url = (f"{BASE}seeMoreJobPostings/search?keywords={quote_plus(s['keywords'])}"
+                   f"&location={quote_plus(s['location'])}&f_TPR=r1209600&start={p * 10}"
+                   + ("&f_WT=2" if s.get("remote") else ""))
+            found = parse_cards(get(url), bool(s.get("remote")))
+            print(f"[info] {s['keywords']} / {s['location']} remote={s.get('remote')} page {p + 1}: {len(found)}")
+            for k, v in found.items():
+                cards.setdefault(k, v)
+            if len(found) < 10:
+                break
+    return cards
+
+
+def load_seen():
+    try:
+        d = json.loads(STATE.read_text())
+    except Exception:
+        return {}
+    cut = (dt.date.today() - dt.timedelta(days=SEEN_DAYS)).isoformat()
+    return {k: v for k, v in d.items() if v >= cut}
+
+
+def post(hook, text):
+    r = requests.post(hook, json={"text": text}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"Slack webhook failed: {r.status_code} {r.text[:200]}")
+
+
+def main():
+    hook = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
+    dry = os.environ.get("DRY_RUN", "0") == "1"
+    if not hook and not dry:
+        sys.exit("SLACK_WEBHOOK_URL is empty: add it under Settings > Secrets > Actions")
+    seen, today = load_seen(), dt.date.today().isoformat()
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    date_str = dt.datetime.now(ist).strftime("%a, %d %b %Y")
+    try:
+        cards = search()
+        old, cand = 0, []
+        for jid, c in cards.items():
+            if c["age"] is not None and c["age"] > MAX_AGE:
+                old += 1
+            elif jid not in seen:
+                loc = {"location": c["location"], "work_mode": "Remote" if c["remote"] else "", "title": c["title"]}
+                cand.append((S.title_score(c["title"]) + S.location_score(loc), jid))
+        cand.sort(reverse=True)
+        print(f"[info] cards={len(cards)} skipped_old={old} to_open={min(len(cand), MAX_DETAILS)}")
+        scored = []
+        for _, jid in cand[:MAX_DETAILS]:
+            c = cards[jid]
+            try:
+                soup = get(f"{BASE}jobPosting/{jid}")
+            except requests.HTTPError as e:
+                print(f"[warn] {jid}: {e}")
+                continue
+            desc = tx(soup.select_one(".show-more-less-html__markup"))
+            label, lo, hi = S.parse_experience(desc)
+            sal = c["salary"] if c["salary"] != "Not disclosed" else S.parse_salary(desc)
+            j = {"id": jid, "url": f"https://www.linkedin.com/jobs/view/{jid}/", "title": c["title"],
+                 "company": c["company"], "location": c["location"],
+                 "work_mode": "Remote" if c["remote"] or "remote" in c["location"].lower() else "",
+                 "posted": c["posted"], "age_days": c["age"], "description": desc, "experience": label,
+                 "exp_min": lo, "exp_max": hi, "salary": sal}
+            j.update(S.score_job(j))
+            scored.append(j)
+            seen[jid] = today
+    except Blocked as e:
+        msg = f":warning: *LinkedIn job fetch blocked* ({e}). Public pages are rate-limited from this runner; it will retry tomorrow."
+        print(msg)
+        if hook and not dry:
+            post(hook, msg)
+        sys.exit(2)
+    top = sorted([j for j in scored if j["score"] >= MIN_SCORE],
+                 key=lambda j: (-j["score"], not j["local_or_remote"]))[:TOP_N]
+    msg = (S.format_slack(top, date_str, len(cards), old) if top else
+           f":briefcase: *LinkedIn Job Matches — {date_str}*\nNo new matching jobs in the last 2 weeks "
+           f"(scanned {len(cards)}, skipped {old} older).")
+    if dry:
+        print("----- DRY RUN: message not sent -----\n" + msg)
+        return
+    post(hook, msg)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(seen))
+    print(f"[done] posted {len(top)} jobs")
+
+
+if __name__ == "__main__":
+    main()
