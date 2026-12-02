@@ -20,33 +20,29 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
 
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
+        run: pip install "requests>=2.31,<3" "beautifulsoup4>=4.12,<5"
 
-      - name: Unit tests (scoring and parsing)
+      - name: Unit tests (scoring, parsing, end-to-end with stubbed network)
         run: python -m unittest discover -s tests -v
 
       - name: Restore seen-jobs state
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .state
           key: seen-${{ github.run_id }}
           restore-keys: seen-
 
-      - name: Fetch jobs and post to Slack
+      - name: Fetch public LinkedIn jobs and post to Slack
         env:
-          LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
-        run: python scripts/job_fetch.py
+        run: python scripts/job_fetch_public.py
