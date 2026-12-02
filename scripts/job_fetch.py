@@ -11,9 +11,10 @@ import random
 import sys
 import time
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 import requests
+from playwright.sync_api import Error as PWError
 from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
@@ -50,6 +51,32 @@ def guard(page):
         raise SessionExpired(page.url)
 
 
+def diag(page):
+    """Safe one-line location report for public logs: path + title only (no query, no page text)."""
+    try:
+        u = urlsplit(page.url)
+        return f"url={u.scheme}://{u.netloc}{u.path} title={page.title()!r}"
+    except Exception:
+        return "url=<unavailable>"
+
+
+def clean_cookie(raw):
+    v = (raw or "").strip().strip("\"'").strip()
+    if v.lower().startswith("li_at="):
+        v = v[6:]
+    return "".join(v.split())
+
+
+def stop(webhook, dry, msg, code):
+    print(msg)
+    if webhook and not dry:
+        try:
+            post_slack(webhook, msg)
+        except Exception as e:  # never mask the original problem
+            print(f"[warn] could not notify Slack: {e}")
+    sys.exit(code)
+
+
 def load_seen():
     try:
         data = json.loads(STATE.read_text())
@@ -83,7 +110,9 @@ def collect_cards(page):
         for _ in range(3):
             page.evaluate(SCROLL_JS)
             page.wait_for_timeout(int(random.uniform(1800, 3000)))
-        for c in page.evaluate(CARD_JS):
+        found = page.evaluate(CARD_JS)
+        print(f"[info] search '{s['keywords']}' / {s['location']} remote={s.get('remote')}: {len(found)} cards")
+        for c in found:
             cards.setdefault(c["id"], c["text"])
         pause()
     return cards
@@ -96,11 +125,11 @@ def post_slack(webhook, text):
 
 
 def main():
-    li_at = os.environ.get("LI_AT", "").strip()
+    li_at = clean_cookie(os.environ.get("LI_AT", ""))
     webhook = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
     dry = os.environ.get("DRY_RUN", "0") == "1"
     if not li_at:
-        sys.exit("LI_AT secret is missing")
+        sys.exit("LI_AT is empty: add the repository secret named LINKEDIN_LI_AT (Settings > Secrets > Actions)")
     if not webhook and not dry:
         sys.exit("SLACK_WEBHOOK_URL secret is missing")
 
@@ -116,8 +145,10 @@ def main():
                           "path": "/", "httpOnly": True, "secure": True}])
         page = ctx.new_page()
         try:
+            print("[step] login check")
             page.goto("https://www.linkedin.com/feed/", wait_until="domcontentloaded", timeout=45000)
             guard(page)
+            print(f"[ok] signed in: {diag(page)}")
             cards = collect_cards(page)
 
             skipped_old, cand = 0, []
@@ -158,12 +189,15 @@ def main():
                 scored.append(d)
                 pause()
         except SessionExpired as e:
-            msg = (":warning: *LinkedIn job fetch stopped:* LinkedIn asked for login/verification "
-                   f"({e}). Refresh the `LINKEDIN_LI_AT` secret, then re-run the workflow.")
-            print(msg)
-            if webhook and not dry:
-                post_slack(webhook, msg)
-            sys.exit(2)
+            stop(webhook, dry, ":warning: *LinkedIn job fetch stopped:* LinkedIn asked for login/verification "
+                 f"({e}). Refresh the `LINKEDIN_LI_AT` secret, then re-run the workflow.", 2)
+        except PWError as e:
+            first = (str(e).strip().splitlines() or ["unknown error"])[0][:200]
+            if "ERR_TOO_MANY_REDIRECTS" in first or "ERR_TOO_MANY_RETRIES" in first:
+                stop(webhook, dry, ":warning: *LinkedIn job fetch stopped:* LinkedIn rejected the session cookie "
+                     "(redirect loop). The `LINKEDIN_LI_AT` value is expired, wrong, or blocked for this "
+                     f"runner. Replace the secret and re-run. [{first}]", 2)
+            stop(webhook, dry, f":x: *LinkedIn job fetch failed:* {first} | {diag(page)}", 1)
         finally:
             browser.close()
 
