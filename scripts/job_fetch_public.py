@@ -19,7 +19,7 @@ import scoring as S  # noqa: E402
 BASE = "https://www.linkedin.com/jobs-guest/jobs/api/"
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                    "Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-IN,en;q=0.9"}
-MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 14, 10, 50, 14, 2
+MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 8, 10, 50, 14, 1
 STATE = Path(".state/seen.json")
 
 
@@ -32,8 +32,14 @@ def tx(el):
 
 
 def get(url):
-    time.sleep(random.uniform(2, 5))
-    r = requests.get(url, headers=H, timeout=30)
+    for attempt in range(3):
+        time.sleep(random.uniform(8, 15))
+        r = requests.get(url, headers=H, timeout=30)
+        if r.status_code != 429 or attempt == 2:
+            break
+        wait = 60 * (attempt + 1)
+        print(f"[warn] HTTP 429, backing off {wait}s (attempt {attempt + 1}/3)")
+        time.sleep(wait)
     if r.status_code in (403, 429, 999) or "authwall" in r.url:
         raise Blocked(f"HTTP {r.status_code}")
     r.raise_for_status()
