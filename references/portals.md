@@ -110,7 +110,7 @@ Experience is often in the title — "(12-18 yrs)" — use it for the experience
 |---|---|
 | Total years of experience | `years_experience` (profile / answers file) |
 | Years with <skill> | `skill_years[<skill>]` in answers file; if absent and the skill is a core profile skill (Agile, Jira, program/delivery management, stakeholder mgmt), `years_experience`; otherwise **needs_input** |
-| Notice period / earliest start | `notice_period_days` |
+| Notice period / earliest start | `notice_period_text` in free-text fields; `notice_period_days` (a number, e.g. 0 for immediate) when the field only accepts digits (LinkedIn shows "Invalid input" otherwise) |
 | Current CTC / expected CTC | `current_ctc` / `expected_ctc` (as written, with currency) |
 | Willing to relocate? / commute? | `willing_to_relocate` (+ `relocation_regions`) |
 | Work authorisation / visa / sponsorship | `work_authorisation` |
