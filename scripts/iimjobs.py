@@ -21,8 +21,16 @@ QUERIES = ("Technical Program Manager", "Delivery Manager")
 
 
 def _get(url, sleep=(2, 4)):
-    time.sleep(random.uniform(*sleep))
-    r = requests.get(url, headers=H, timeout=30)
+    for attempt in range(3):
+        time.sleep(random.uniform(*sleep))
+        r = requests.get(url, headers=H, timeout=30)
+        if r.status_code < 500 and r.status_code != 429:
+            break
+        srv = r.headers.get("server", "?")
+        print(f"[warn] iimjobs HTTP {r.status_code} (server={srv}, cf-ray={r.headers.get('cf-ray', '-')}), "
+              f"attempt {attempt + 1}/3")
+        if attempt < 2:
+            time.sleep(15 * (attempt + 1))
     r.raise_for_status()
     return r.json()
 
@@ -72,7 +80,11 @@ def search(queries=QUERIES, get=None):
     get = get or _get
     out = {}
     for q in queries:
-        data = get(f"{API}search?query={quote_plus(q)}&page=0&posting=15&industry=")
+        try:
+            data = get(f"{API}search?query={quote_plus(q)}&page=0&posting=15&industry=")
+        except (requests.RequestException, ValueError) as e:  # one query failing must not drop the others
+            print(f"[warn] iimjobs '{q}' failed: {e}")
+            continue
         rows = data.get("data") or []
         print(f"[info] iimjobs '{q}': {len(rows)} cards")
         for x in rows:
