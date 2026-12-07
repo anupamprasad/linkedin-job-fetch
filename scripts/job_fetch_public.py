@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Daily LinkedIn job fetch from PUBLIC (logged-out) pages -> Slack. No login, no cookie.
+"""Daily job fetch from PUBLIC (logged-out) LinkedIn pages + iimjobs -> Slack. No login, no cookie.
+Naukrigulf is not fetched here: it is behind bot protection, so it is covered by the Chrome skill only.
 Env: SLACK_WEBHOOK_URL, DRY_RUN=1 (print instead of posting)."""
 import datetime as dt
 import json
@@ -14,12 +15,14 @@ import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import iimjobs as IIM  # noqa: E402
 import scoring as S  # noqa: E402
 
 BASE = "https://www.linkedin.com/jobs-guest/jobs/api/"
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                    "Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-IN,en;q=0.9"}
-MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 8, 10, 50, 14, 1
+MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 8, 15, 50, 14, 1
+MAX_IIM_DETAILS = 8
 STATE = Path(".state/seen.json")
 
 
@@ -104,9 +107,10 @@ def main():
     seen, today = load_seen(), dt.date.today().isoformat()
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
     date_str = dt.datetime.now(ist).strftime("%a, %d %b %Y")
+    cards, old, scored, unopened, blocked, li_blocked = {}, 0, [], [], None, None
     try:
         cards = search()
-        old, cand = 0, []
+        cand = []
         for jid, c in cards.items():
             if c["age"] is not None and c["age"] > MAX_AGE:
                 old += 1
@@ -115,7 +119,6 @@ def main():
                 cand.append((S.title_score(c["title"]) + S.location_score(loc), jid))
         cand.sort(reverse=True)
         print(f"[info] cards={len(cards)} skipped_old={old} to_open={min(len(cand), MAX_DETAILS)}")
-        scored, unopened, blocked = [], [], None
         for _, jid in cand[:MAX_DETAILS]:
             c = cards[jid]
             if blocked:
@@ -142,8 +145,36 @@ def main():
             j.update(S.score_job(j))
             scored.append(j)
             seen[jid] = today
-    except Blocked as e:
-        msg = f":warning: *LinkedIn job fetch blocked* ({e}). Public pages are rate-limited from this runner; it will retry tomorrow."
+    except Blocked as e:  # LinkedIn search itself blocked: still try iimjobs
+        li_blocked = str(e)
+        print(f"[warn] LinkedIn search blocked ({e}); continuing with iimjobs")
+    iim_n = 0
+    try:  # iimjobs is independent: a LinkedIn block must not stop it, and vice versa
+        iim = IIM.search()
+        iim_n = len(iim)
+        cand = []
+        for jid, j in iim.items():
+            if j["age_days"] is not None and j["age_days"] > MAX_AGE:
+                old += 1
+            elif jid not in seen:
+                cand.append((S.title_score(j["title"]) + S.location_score(j)
+                             + S.experience_score(j, S.PROFILE["years_experience"]), jid))
+        cand.sort(reverse=True)
+        print(f"[info] iimjobs cards={iim_n} to_open={min(len(cand), MAX_IIM_DETAILS)}")
+        for _, jid in cand[:MAX_IIM_DETAILS]:
+            try:
+                j = IIM.detail(jid)
+            except (requests.RequestException, ValueError) as e:
+                print(f"[warn] iimjobs {jid}: {e}")
+                j = iim[jid]  # fall back to card data (tags as skills)
+            j.update(S.score_job(j))
+            scored.append(j)
+            seen[jid] = today
+    except (requests.RequestException, ValueError) as e:
+        print(f"[warn] iimjobs skipped: {e}")
+    if li_blocked and not scored:
+        msg = (f":warning: *Job fetch blocked*: LinkedIn rate-limited this runner ({li_blocked}) and iimjobs "
+               "returned nothing usable. It will retry tomorrow.")
         print(msg)
         if hook and not dry:
             post(hook, msg)
@@ -151,12 +182,12 @@ def main():
     top = sorted([j for j in scored if j["score"] >= MIN_SCORE],
                  key=lambda j: (-j["score"], not j["local_or_remote"]))[:TOP_N]
     if top:
-        msg = S.format_slack(top, date_str, len(cards), old)
+        msg = S.format_slack(top, date_str, len(cards) + iim_n, old)
     elif not unopened:
-        msg = (f":briefcase: *LinkedIn Job Matches — {date_str}*\nNo new matching jobs in the last 2 weeks "
-               f"(scanned {len(cards)}, skipped {old} older).")
+        msg = (f":briefcase: *Job Matches — {date_str}*\nNo new matching jobs in the last 2 weeks "
+               f"(scanned {len(cards) + iim_n} on LinkedIn + iimjobs, skipped {old} older).")
     else:
-        msg = f":briefcase: *LinkedIn Job Matches — {date_str}*"
+        msg = f":briefcase: *Job Matches — {date_str}*"
     if unopened:
         lines = ["", f":warning: _LinkedIn rate-limited job pages ({blocked}), so these {len(unopened)} likely "
                      "matches (by title + location) are not scored yet:_"]
@@ -166,6 +197,8 @@ def main():
                          f"{S.esc(c['company'] or 'Not specified')} · {S.esc(c['location'] or 'Not specified')} · "
                          f"{S.esc(c['posted'])}")
         msg += "\n".join(lines)
+    if li_blocked:
+        msg += f"\n:warning: _LinkedIn search was rate-limited today ({li_blocked}); only iimjobs results are shown._"
     if dry:
         print("----- DRY RUN: message not sent -----\n" + msg)
         return

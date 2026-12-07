@@ -169,22 +169,27 @@ def esc(s):
 
 def format_slack(jobs, date_str, scanned, skipped_old):
     jobs = sorted(jobs, key=lambda j: (-j["score"], not j["local_or_remote"], j.get("age_days") or 99))
-    out = [f":briefcase: *LinkedIn Job Matches — {date_str}*",
-           f"Found *{len(jobs)}* relevant jobs for *{esc(PROFILE['name'])}* · sorted by profile match", ""]
+    sources = sorted({j.get("source", "LinkedIn") for j in jobs})
+    title = "LinkedIn Job Matches" if sources == ["LinkedIn"] else "Job Matches"
+    counts = " · ".join(f"{src} {sum(1 for j in jobs if j.get('source', 'LinkedIn') == src)}" for src in sources)
+    out = [f":briefcase: *{title} — {date_str}*",
+           f"Found *{len(jobs)}* relevant jobs for *{esc(PROFILE['name'])}* ({counts}) · sorted by profile match", ""]
     bar = "━━━━━━━━━━━━━━━━━━━━"
     for i, j in enumerate(jobs, 1):
         emoji, label = label_for(j["score"])
+        src = j.get("source", "LinkedIn")
         loc = esc(j["location"] or "Not specified") + (f" ({esc(j['work_mode'])})" if j.get("work_mode") else "")
         out += [bar, "",
                 f"*{i}. {esc(j['title'])}*  {emoji} *{j['score']}% · {label}*",
+                f":globe_with_meridians: {esc(src)}",
                 f":office: {esc(j['company'] or 'Not specified')}",
                 f":round_pushpin: {loc}",
                 f":hourglass_flowing_sand: Experience: {esc(j['experience'])}",
                 f":moneybag: Salary: {esc(j['salary'])}",
                 f":bulb: _{esc(j['reason'])}_",
                 f":clock3: {esc(j['posted'])}",
-                f":link: <{j['url']}|View & apply on LinkedIn>", ""]
+                f":link: <{j['url']}|View & apply on {esc(src)}>", ""]
     out += [bar,
             f"_Match % is an estimate from your profile vs. the job text. Scanned {scanned} jobs, "
-            f"skipped {skipped_old} older than 2 weeks. Source: LinkedIn Jobs._"]
+            f"skipped {skipped_old} older than 2 weeks. Sources: {', '.join(sources)}._"]
     return "\n".join(out)

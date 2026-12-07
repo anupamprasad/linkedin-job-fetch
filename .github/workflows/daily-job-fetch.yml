@@ -1,4 +1,4 @@
-name: LinkedIn Job Fetch (daily 10:00 IST)
+name: Job Fetch - LinkedIn + iimjobs (daily 10:00 IST)
 
 on:
   schedule:
@@ -41,7 +41,7 @@ jobs:
           key: seen-${{ github.run_id }}
           restore-keys: seen-
 
-      - name: Fetch public LinkedIn jobs and post to Slack
+      - name: Fetch LinkedIn + iimjobs jobs and post to Slack
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}

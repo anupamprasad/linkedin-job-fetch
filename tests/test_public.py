@@ -51,7 +51,40 @@ def fake_get(url):
     return BeautifulSoup(PAGES.get(jid, DETAIL.format("Agile Jira stakeholders program management")), "html.parser")
 
 
+def _ms(days_ago):
+    return int(dt.datetime.combine(TODAY - dt.timedelta(days=days_ago), dt.time(12)).timestamp() * 1000)
+
+
+IIM_ROWS = [
+    {"id": 900001, "title": "Acme - Technical Program Manager", "jobdesignation": "Technical Program Manager",
+     "min": 12, "max": 18, "createdTime": _ms(2), "location": [{"id": 1, "name": "Noida"}], "workFromHome": 0,
+     "hideSal": 0, "minSal": 40, "maxSal": 55, "companyData": {"companyName": "Acme Fintech"},
+     "jobDetailUrl": "https://www.iimjobs.com/j/acme-technical-program-manager-900001?ref=x",
+     "tags": [{"id": 30, "name": "IT Program Management"}, {"id": 92}]},
+    {"id": 900002, "title": "OldIIM - Delivery Manager", "jobdesignation": "Delivery Manager", "min": 12, "max": 16,
+     "createdTime": _ms(30), "location": [{"name": "Delhi NCR"}], "hideSal": 1, "companyData": {"companyName": "OldIIM"}},
+    {"id": 900003, "title": "JrCo - Associate Project Manager", "jobdesignation": "Associate Project Manager",
+     "min": 1, "max": 3, "createdTime": _ms(1), "location": [{"name": "Chennai"}], "hideSal": 1,
+     "companyData": {"companyName": "JrCo"}},
+]
+IIM_DESC = ("<p>Own program management, roadmap and sprint planning in Agile/Scrum with Jira. Manage stakeholders, "
+            "vendors and risk. Drive CI/CD, cloud and API delivery, QA, dashboards and AI automation.</p>")
+
+
+def fake_iim_get(url):
+    if "/job/search" in url:
+        return {"data": IIM_ROWS if "Technical" in url else []}
+    jid = int(url.rsplit("=", 1)[-1])
+    row = next(r for r in IIM_ROWS if r["id"] == jid)
+    return {"data": {**row, "introText": IIM_DESC}}
+
+
 class TestPublic(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(P.IIM, "_get", fake_iim_get)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_parse_cards(self):
         c = P.parse_cards(BeautifulSoup(f"<ul>{CARDS}</ul>", "html.parser"), False)
         self.assertEqual(len(c), 5)
@@ -90,6 +123,34 @@ class TestPublic(unittest.TestCase):
         self.assertIn("rate-limited job pages (HTTP 429)", out)
         self.assertIn("https://www.linkedin.com/jobs/view/4493893169/", out)
         self.assertNotIn("OldCo", out)
+
+    def test_iimjobs_merged_into_alert(self):
+        os.environ["DRY_RUN"] = "1"
+        with mock.patch.object(P, "get", fake_get), mock.patch.object(P, "STATE", Path("/tmp/none/seen.json")):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                P.main()
+        out = buf.getvalue()
+        self.assertIn("Acme Fintech", out)
+        self.assertIn("<https://www.iimjobs.com/j/acme-technical-program-manager-900001|View & apply on iimjobs>", out)
+        self.assertIn("₹40–55 LPA", out)
+        self.assertIn("12–18 yrs", out)
+        self.assertIn(":globe_with_meridians: LinkedIn", out)
+        self.assertNotIn("OldIIM", out)   # older than 2 weeks
+        self.assertNotIn("JrCo", out)     # junior role scores under 50
+
+    def test_iimjobs_still_posts_when_linkedin_search_blocked(self):
+        os.environ["DRY_RUN"] = "1"
+
+        def all_blocked(url):
+            raise P.Blocked("HTTP 429")
+        with mock.patch.object(P, "get", all_blocked), mock.patch.object(P, "STATE", Path("/tmp/none/seen.json")):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                P.main()   # must not sys.exit(2): iimjobs has results
+        out = buf.getvalue()
+        self.assertIn("Acme Fintech", out)
+        self.assertIn("LinkedIn search was rate-limited", out)
 
 
 if __name__ == "__main__":
