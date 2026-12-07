@@ -74,6 +74,23 @@ class TestPublic(unittest.TestCase):
         self.assertLess(out.index("EY"), out.index("Cognizant"))
         self.assertNotIn("PuneCo", out)     # on-site outside NCR scores under 50
 
+    def test_rate_limited_details_still_posts_links(self):
+        os.environ["DRY_RUN"] = "1"
+
+        def blocked_details(url):
+            if "jobPosting/" in url:
+                raise P.Blocked("HTTP 429")
+            return fake_get(url)
+        with mock.patch.object(P, "get", blocked_details), mock.patch.object(P, "STATE", Path("/tmp/none/seen.json")):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                P.main()   # must not sys.exit(2)
+        out = buf.getvalue()
+        self.assertIn("DRY RUN", out)
+        self.assertIn("rate-limited job pages (HTTP 429)", out)
+        self.assertIn("https://www.linkedin.com/jobs/view/4493893169/", out)
+        self.assertNotIn("OldCo", out)
+
 
 if __name__ == "__main__":
     unittest.main()

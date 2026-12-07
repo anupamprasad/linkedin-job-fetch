@@ -115,11 +115,19 @@ def main():
                 cand.append((S.title_score(c["title"]) + S.location_score(loc), jid))
         cand.sort(reverse=True)
         print(f"[info] cards={len(cards)} skipped_old={old} to_open={min(len(cand), MAX_DETAILS)}")
-        scored = []
+        scored, unopened, blocked = [], [], None
         for _, jid in cand[:MAX_DETAILS]:
             c = cards[jid]
+            if blocked:
+                unopened.append(jid)
+                continue
             try:
                 soup = get(f"{BASE}jobPosting/{jid}")
+            except Blocked as e:  # keep what we have instead of discarding the whole run
+                blocked = str(e)
+                print(f"[warn] job pages blocked ({e}); posting {len(scored)} scored + card-only links")
+                unopened.append(jid)
+                continue
             except requests.HTTPError as e:
                 print(f"[warn] {jid}: {e}")
                 continue
@@ -142,9 +150,22 @@ def main():
         sys.exit(2)
     top = sorted([j for j in scored if j["score"] >= MIN_SCORE],
                  key=lambda j: (-j["score"], not j["local_or_remote"]))[:TOP_N]
-    msg = (S.format_slack(top, date_str, len(cards), old) if top else
-           f":briefcase: *LinkedIn Job Matches — {date_str}*\nNo new matching jobs in the last 2 weeks "
-           f"(scanned {len(cards)}, skipped {old} older).")
+    if top:
+        msg = S.format_slack(top, date_str, len(cards), old)
+    elif not unopened:
+        msg = (f":briefcase: *LinkedIn Job Matches — {date_str}*\nNo new matching jobs in the last 2 weeks "
+               f"(scanned {len(cards)}, skipped {old} older).")
+    else:
+        msg = f":briefcase: *LinkedIn Job Matches — {date_str}*"
+    if unopened:
+        lines = ["", f":warning: _LinkedIn rate-limited job pages ({blocked}), so these {len(unopened)} likely "
+                     "matches (by title + location) are not scored yet:_"]
+        for jid in unopened:
+            c = cards[jid]
+            lines.append(f"• <https://www.linkedin.com/jobs/view/{jid}/|{S.esc(c['title'])}> · "
+                         f"{S.esc(c['company'] or 'Not specified')} · {S.esc(c['location'] or 'Not specified')} · "
+                         f"{S.esc(c['posted'])}")
+        msg += "\n".join(lines)
     if dry:
         print("----- DRY RUN: message not sent -----\n" + msg)
         return
