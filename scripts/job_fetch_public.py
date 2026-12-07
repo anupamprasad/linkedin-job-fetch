@@ -23,6 +23,8 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
                    "Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-IN,en;q=0.9"}
 MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 8, 15, 50, 14, 1
 MAX_IIM_DETAILS = 8
+LI_BUDGET_S = 11 * 60  # LinkedIn backoffs are slow; leave time for iimjobs within the job timeout
+START = time.monotonic()
 STATE = Path(".state/seen.json")
 
 
@@ -36,6 +38,8 @@ def tx(el):
 
 def get(url):
     for attempt in range(3):
+        if time.monotonic() - START > LI_BUDGET_S:
+            raise Blocked("time budget used up by rate limiting")
         time.sleep(random.uniform(8, 15))
         r = requests.get(url, headers=H, timeout=30)
         if r.status_code != 429 or attempt == 2:
