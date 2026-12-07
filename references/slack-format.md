@@ -2,41 +2,56 @@
 
 The Slack connector's `slack_send_message` takes **standard Markdown**: `**bold**`, `_italic_`, `[text](url)`, `>` quotes, `---` rules, emoji shortcodes. Do NOT use Slack-native `*bold*` or `<url|text>` here.
 
-Send ONE message so there is a single notification. If it would exceed ~3,500 characters, post the header + top 5 as the main message and the rest as a thread reply (`thread_ts`).
+Send ONE message covering all three portals, so there is a single notification. If it would exceed ~3,500 characters, post the header, the apply summary and the top 5 as the main message and the rest as a thread reply (`thread_ts`).
 
 ## Template
 
 ```
-:briefcase: **LinkedIn Job Matches — {Day, DD Mon YYYY}**
-Found **{N}** relevant jobs · sorted by profile match
+:briefcase: **Job Matches — {Day, DD Mon YYYY}**
+Found **{N}** relevant jobs across LinkedIn ({a}), Naukrigulf ({b}), iimjobs ({c}) · sorted by profile match
+:rocket: **Applied to {k} jobs** — LinkedIn {x} · Naukrigulf {y} · iimjobs {z}{ · :pencil2: {m} need your input}
 
 ---
 
 **1. {Job Title}**  {match_emoji} **{Match}% · {label}**
+:globe_with_meridians: {Portal}
 :office: {Company}
 :round_pushpin: {Location} ({Remote/Hybrid/On-site})
-:hourglass_flowing_sand: Experience: {e.g. 3–5 yrs}
+:hourglass_flowing_sand: Experience: {e.g. 10–15 yrs}
 :moneybag: Salary: {range or "Not disclosed"}
 :bulb: _{one-line match reason}_
 :clock3: Posted {x hours ago}
-:link: [View & apply on LinkedIn]({job_url})
+{status_emoji} **{Status}**
+:link: [View on {Portal}]({job_url})
 
 ---
 
 **2. {Job Title}** ...
 
 ---
-_Match % is an estimate from your LinkedIn profile vs. the job description. Source: LinkedIn Jobs · {HH:MM IST}_
+_Match % is an estimate from your profile vs. the job description. Scanned {s} jobs, skipped {o} older than 2 weeks. {Portal skipped: reason.} Sources: LinkedIn, Naukrigulf, iimjobs · {HH:MM IST}_
 ```
 
+## Application status line
+
+| Tracker status | Line shown |
+|---|---|
+| `applied` | `:white_check_mark: **Applied** (Easy Apply)` on LinkedIn, `:white_check_mark: **Applied**` elsewhere |
+| `already_applied` | `:ballot_box_with_check: **Already applied earlier**` |
+| `needs_input` | `:pencil2: **Not applied — needs your input:** {short question}` |
+| `external_apply` | `:arrow_upper_right: **Apply on company site**` |
+| `below_threshold` | `:heavy_minus_sign: **Not applied (below 70%)**` |
+| `skipped_cap` / `skipped_by_user` | `:heavy_minus_sign: **Not applied (skipped)**` |
+| `failed` | `:x: **Apply failed:** {short note}` |
+
 ## Formatting rules
-- Best match first; number the jobs.
-- One field per line, same order every time, so the eye can scan down.
-- Only the job title and match are bold; the link is always the last line of a block.
-- Salary in the units LinkedIn shows (₹ LPA, $/year). No conversion, no estimates.
+- Best match first; number the jobs. Jobs from all portals in one list.
+- One field per line, same order every time, so the eye can scan down. Status is always the line just above the link.
+- Only the job title, match and status are bold; the link is always the last line of a block.
+- Salary in the units the portal shows (₹ LPA, AED/month, $/year). No conversion, no estimates.
 - Missing field → `Not specified` (salary → `Not disclosed`). Never drop the line.
-- Link text is descriptive, never a bare long URL; strip tracking parameters.
-- Max 10 jobs; one message plus at most one thread reply.
+- Link text is descriptive (`View on LinkedIn` / `View on Naukrigulf` / `View on iimjobs`), never a bare long URL; strip tracking parameters.
+- Max 15 jobs; one message plus at most one thread reply.
 - Only jobs posted within the last 2 weeks appear. Noida/Remote jobs rank first among equal matches.
-- Footer may add: `Skipped {k} jobs older than 2 weeks.`
+- Never include screening answers (CTC, notice period) in Slack.
 - Match emoji/label: 85–100 :large_green_circle: Strong · 70–84 :large_yellow_circle: Good · 50–69 :large_orange_circle: Partial.

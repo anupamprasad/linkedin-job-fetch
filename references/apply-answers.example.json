@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy to ~/.linkedin-job-fetch/apply-answers.json and fill in. Keep the real file OUT of this repo. No passwords, cookies or OTPs here. Leave a value empty (\"\") and the skill will mark questions about it needs_input instead of guessing.",
+  "years_experience": 15,
+  "current_location": "Noida, Uttar Pradesh, India",
+  "notice_period_days": "",
+  "current_ctc": "",
+  "expected_ctc": "",
+  "willing_to_relocate": "",
+  "relocation_regions": ["Delhi NCR", "UAE", "Saudi Arabia", "Qatar"],
+  "work_authorisation": "",
+  "education": "",
+  "skill_years": {
+    "Agile/Scrum": "",
+    "Jira": "",
+    "Program management": "",
+    "Python": "",
+    "AWS": ""
+  },
+  "short_pitch": ""
+}

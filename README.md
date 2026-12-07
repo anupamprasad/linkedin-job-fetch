@@ -1,8 +1,10 @@
 # linkedin-job-fetch
 
-A Claude skill plus a GitHub Actions pipeline that finds matching jobs on LinkedIn and posts them to Slack `#job-alert`.
+A Claude skill plus a GitHub Actions pipeline that finds matching jobs and posts them to Slack `#job-alert`.
 
-- **Skill** (`SKILL.md`, `references/`): run interactively in Claude with a Chrome browser tool.
+- **Skill** (`SKILL.md`, `references/`): run in Claude with a Chrome browser tool. Fetches from **LinkedIn, Naukrigulf (recommended jobs) and iimjobs**, scores every job against your profile, **applies to matches ≥ 70%** (LinkedIn Easy Apply, Naukrigulf/iimjobs in-site Apply), records each job's status in `~/.linkedin-job-fetch/applications.json`, and posts one Slack alert with portal + application status per job.
+  - Before the first run: sign in to all three portals in Chrome, and copy `references/apply-answers.example.json` to `~/.linkedin-job-fetch/apply-answers.json` and fill it in (notice period, CTC, relocation…). Questions the file can't answer are never guessed: the job is marked *needs your input* instead.
+- **Pipeline** below is unchanged: LinkedIn only and read-only (it never applies).
 - **Pipeline** (`.github/workflows/daily-job-fetch.yml`): runs every day at **10:00 AM IST** (`30 4 * * *` UTC), headless, with the same rules:
   Noida and remote roles weighted higher (20 of 100 points), jobs older than 2 weeks skipped, match % per job, de-duplicated across days.
 
@@ -28,7 +30,8 @@ Actions → **LinkedIn Job Fetch** → **Run workflow** with *Dry run* ticked. C
 
 ## Files
 ```
-SKILL.md, references/        the Claude skill
+SKILL.md, references/        the Claude skill (portals.md = per-portal fetch/apply steps,
+                             apply-answers.example.json = screening-answer template)
 profile.json                 profile summary, searches, skill groups, gap rules (no secrets)
 scripts/scoring.py           parsing, scoring, Slack formatting (unit-tested)
 scripts/job_fetch.py         Playwright runner

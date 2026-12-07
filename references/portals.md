@@ -1,0 +1,120 @@
+# Portal Guide — LinkedIn · Naukrigulf · iimjobs
+
+Per-portal URLs, login check, listing extraction and apply flow. Portal markup changes often, so these steps find things **by visible text**, not by brittle class names. If a step doesn't match what's on screen, read the page text, adapt, and note it in the chat summary.
+
+Helper used on all portals (Control Chrome `execute_javascript`; with Claude in Chrome, use `find` + click instead):
+
+```js
+// Click the first visible, enabled button/link whose text matches. Returns what it clicked.
+var re=/^(easy apply|apply|apply now)$/i;   // change per step
+var el=[...document.querySelectorAll('button,a,[role=button]')]
+  .find(e=>e.offsetParent!==null && !e.disabled && re.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
+if(el){el.click();} JSON.stringify({clicked: el ? (el.innerText||el.getAttribute('aria-label')).trim() : null})
+```
+
+---
+
+## 1. LinkedIn
+
+| | |
+|---|---|
+| Login check | https://www.linkedin.com/feed/ shows the user's name |
+| Listings | https://www.linkedin.com/jobs/ + search URLs in SKILL.md Step 2 (`&f_AL=true` = Easy Apply only) |
+| Job link | `https://www.linkedin.com/jobs/view/<id>/` |
+| Apply type | Detail page button says **Easy Apply** → `easy_apply`; says **Apply** with an external-link icon → `external` |
+
+**Easy Apply flow**
+1. Open the job page; confirm the title/company match the apply list entry and no "Applied … ago" badge is shown (else `already_applied`).
+2. Click **Easy Apply**. A modal opens (`[role=dialog]`, heading "Apply to <Company>").
+3. Loop, at most 8 steps:
+   - Read the modal text. **Contact info** and **Resume** steps are pre-filled: keep the resume LinkedIn selects (the user's most recent). Don't upload.
+   - **Additional questions**: fill each empty required field from `apply-answers.json` / profile (see "Answer mapping" below). If any required field can't be answered honestly → click the modal's close (×), choose **Discard**, mark `needs_input` with the question text.
+   - Uncheck **"Follow <Company>"** on the review step if it is ticked (not an application requirement).
+   - Click **Next** / **Review** until the button says **Submit application**.
+4. On the review step, check company + title once more, then click **Submit application**.
+5. Success = text "Your application was sent" / "Application submitted" or the job page now shows "Applied". Close the confirmation (**Done**/×). Mark `applied`.
+6. Validation error shown in the modal that you can't fix from the answers file → discard, `needs_input`.
+
+---
+
+## 2. Naukrigulf
+
+| | |
+|---|---|
+| Login check | https://www.naukrigulf.com/jobseeker/recojobs loads a job list (not a login form) and the header shows the user's name/profile menu |
+| Listings | https://www.naukrigulf.com/jobseeker/recojobs (recommended). If thin, search e.g. `https://www.naukrigulf.com/technical-program-manager-jobs` / `https://www.naukrigulf.com/delivery-manager-jobs` and keep the user's experience band |
+| Job link | The job card's link, usually `https://www.naukrigulf.com/<slug>-jid-<id>`; job ID = the number after `jid-` |
+| Card fields | Title, company, experience ("12-18 Years"), location (city, country), posted date ("Posted on 03 Dec" or "x days ago"), sometimes salary |
+| Apply type | **Apply** on the job page → `portal_apply`; **Apply on company site** / redirect → `external` |
+
+Extract cards by reading the page text and the job links:
+
+```js
+var seen={},jobs=[];
+document.querySelectorAll('a[href*="-jid-"]').forEach(a=>{
+  var m=a.href.match(/-jid-(\d+)/); if(!m||seen[m[1]])return; seen[m[1]]=1;
+  var card=a.closest('div,li,article')||a;
+  for(var i=0;i<4&&card.parentElement&&(card.innerText||'').length<120;i++)card=card.parentElement;
+  jobs.push({id:m[1],url:a.href.split('?')[0],text:(card.innerText||'').replace(/\s+\n/g,'\n').slice(0,300)});
+});
+JSON.stringify({total:jobs.length,jobs:jobs})
+```
+
+Scroll the window (`window.scrollTo(0,document.body.scrollHeight)`) 2–3 times before extracting if the list lazy-loads, or open page 2 of the list.
+
+**Apply flow**
+1. Open the job page; if it shows "Applied" → `already_applied`.
+2. Click **Apply**. Naukrigulf applies with the CV on the user's profile. If it opens a questionnaire / "Recruiter questions", answer only from the answers file; otherwise close it without submitting and mark `needs_input`.
+3. If a "Your profile is incomplete / update CV" prompt appears, **don't edit the profile**: close it, mark `needs_input` ("profile update requested").
+4. Success = "Applied successfully" / "You have applied" / button turns to "Applied". Mark `applied`.
+5. Mostly Gulf locations (UAE, KSA, Qatar…): score them with the Gulf rule in `match-scoring.md`.
+
+---
+
+## 3. iimjobs
+
+| | |
+|---|---|
+| Login check | https://www.iimjobs.com shows the user's name / "My Profile" menu, not "Login / Register" |
+| Listings | The logged-in "Recommended jobs" / "Jobs for you" feed; plus search `https://www.iimjobs.com/search/Technical%20Program%20Manager` and `.../Delivery%20Manager`, filtered to experience 12–20 yrs and Noida / Delhi NCR / Remote where the filters exist |
+| Job link | Usually `https://www.iimjobs.com/j/<slug>-<id>.html`; job ID = the trailing number |
+| Card fields | Title (often contains "(12-18 yrs)"), company/recruiter, location, posted date, views/applications |
+| Apply type | **Apply** on the job page → `portal_apply`; redirect to an external site → `external` |
+
+Extract cards:
+
+```js
+var seen={},jobs=[];
+document.querySelectorAll('a[href*="/j/"]').forEach(a=>{
+  var m=a.href.match(/-(\d+)\.html/); if(!m||seen[m[1]])return; seen[m[1]]=1;
+  var card=a.closest('div,li,article')||a;
+  for(var i=0;i<4&&card.parentElement&&(card.innerText||'').length<120;i++)card=card.parentElement;
+  jobs.push({id:m[1],url:a.href.split('?')[0],text:(card.innerText||'').slice(0,300)});
+});
+JSON.stringify({total:jobs.length,jobs:jobs})
+```
+
+Experience is often in the title — "(12-18 yrs)" — use it for the experience field and scoring.
+
+**Apply flow**
+1. Open the job page; "Applied" shown → `already_applied`.
+2. Click **Apply**. iimjobs applies with the profile's CV. Recruiters may attach **screening questions** (notice period, current/expected CTC, free-text "Why you?"). Answer factual ones from the answers file. Free-text answers: only if the answers file has a `short_pitch`; otherwise close without submitting, `needs_input`.
+3. If asked to upload a CV or pay for a premium/priority apply, don't — close, `needs_input` ("CV upload requested") or skip the paid option and use the normal apply if offered.
+4. Success = "Applied successfully" / "Application submitted" / button turns to "Applied". Mark `applied`.
+
+---
+
+## Answer mapping (all portals)
+
+| Question looks like | Answer from |
+|---|---|
+| Total years of experience | `years_experience` (profile / answers file) |
+| Years with <skill> | `skill_years[<skill>]` in answers file; if absent and the skill is a core profile skill (Agile, Jira, program/delivery management, stakeholder mgmt), `years_experience`; otherwise **needs_input** |
+| Notice period / earliest start | `notice_period_days` |
+| Current CTC / expected CTC | `current_ctc` / `expected_ctc` (as written, with currency) |
+| Willing to relocate? / commute? | `willing_to_relocate` (+ `relocation_regions`) |
+| Work authorisation / visa / sponsorship | `work_authorisation` |
+| Current location | `current_location` |
+| Highest education | `education` |
+| Phone / email | Leave the portal's pre-filled value; never type new contact details |
+| Anything else (yes/no on certifications, specific tools, legal declarations, diversity questions) | Answers file if present; else **needs_input** (diversity/optional ones: "Prefer not to say" only if offered and optional) |
