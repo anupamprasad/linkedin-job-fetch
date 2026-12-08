@@ -44,7 +44,7 @@ CARDS = "".join([
 ])
 
 
-def fake_get(url):
+def fake_get(url, **kw):
     if "seeMoreJobPostings" in url:
         return BeautifulSoup(f"<ul>{CARDS}</ul>" if "start=0" in url else "<ul></ul>", "html.parser")
     jid = url.rsplit("/", 1)[-1]
@@ -110,7 +110,7 @@ class TestPublic(unittest.TestCase):
     def test_rate_limited_details_still_posts_links(self):
         os.environ["DRY_RUN"] = "1"
 
-        def blocked_details(url):
+        def blocked_details(url, **kw):
             if "jobPosting/" in url:
                 raise P.Blocked("HTTP 429")
             return fake_get(url)
@@ -123,6 +123,23 @@ class TestPublic(unittest.TestCase):
         self.assertIn("rate-limited job pages (HTTP 429)", out)
         self.assertIn("https://www.linkedin.com/jobs/view/4493893169/", out)
         self.assertNotIn("OldCo", out)
+
+    def test_detail_pages_use_light_retry(self):
+        os.environ["DRY_RUN"] = "1"
+        calls = []
+
+        def spy(url, **kw):
+            calls.append((url, kw))
+            return fake_get(url)
+        with mock.patch.object(P, "get", spy), mock.patch.object(P, "STATE", Path("/tmp/none/seen.json")):
+            with redirect_stdout(io.StringIO()):
+                P.main()
+        details = [kw for u, kw in calls if "jobPosting/" in u]
+        searches = [kw for u, kw in calls if "seeMoreJobPostings" in u]
+        self.assertTrue(details and searches)
+        self.assertTrue(all(kw["attempts"] == 2 for kw in details))
+        self.assertTrue(all(kw["attempts"] == 3 for kw in searches))
+        self.assertLessEqual(len(details), P.MAX_DETAILS)
 
     def test_iimjobs_merged_into_alert(self):
         os.environ["DRY_RUN"] = "1"
@@ -142,7 +159,7 @@ class TestPublic(unittest.TestCase):
     def test_iimjobs_still_posts_when_linkedin_search_blocked(self):
         os.environ["DRY_RUN"] = "1"
 
-        def all_blocked(url):
+        def all_blocked(url, **kw):
             raise P.Blocked("HTTP 429")
         with mock.patch.object(P, "get", all_blocked), mock.patch.object(P, "STATE", Path("/tmp/none/seen.json")):
             buf = io.StringIO()

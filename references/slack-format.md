@@ -59,7 +59,7 @@ _Match % is an estimate from your profile vs. the job description. Scanned {s} j
 | `already_applied` | `:ballot_box_with_check: **Already applied earlier**` |
 | `needs_input` | `:pencil2: **Not applied — needs your input:** {short question}` |
 | `external_apply` | `:arrow_upper_right: **Apply on company site**` |
-| `below_threshold` | `:heavy_minus_sign: **Not applied (below 70%)**` |
+| `below_threshold` | `:heavy_minus_sign: **Not applied (below 70%)**` (Naukrigulf: `below 60%`) |
 | `skipped_cap` / `skipped_by_user` | `:heavy_minus_sign: **Not applied (skipped)**` |
 | `failed` | `:x: **Apply failed:** {short note}` |
 

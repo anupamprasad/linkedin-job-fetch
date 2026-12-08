@@ -21,9 +21,14 @@ import scoring as S  # noqa: E402
 BASE = "https://www.linkedin.com/jobs-guest/jobs/api/"
 H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                    "Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-IN,en;q=0.9"}
-MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 8, 15, 50, 14, 1
+MAX_AGE, MAX_DETAILS, TOP_N, MIN_SCORE, SEEN_DAYS, PAGES = 14, 6, 15, 50, 14, 1
 MAX_IIM_DETAILS = 8
-LI_BUDGET_S = 11 * 60  # LinkedIn backoffs are slow; leave time for iimjobs within the job timeout
+LI_BUDGET_S = 8 * 60  # LinkedIn backoffs are slow; leave time for iimjobs within the job timeout
+# GitHub's shared IPs get HTTP 429 from LinkedIn's job-detail endpoint far more than from search.
+# Search: up to 3 tries with 60s/120s backoff (it usually recovers). Detail pages: slower pacing and
+# only 2 tries, so one block costs ~1 minute instead of ~3 per job.
+SEARCH_TRY = {"attempts": 3, "pause": (8, 15)}
+DETAIL_TRY = {"attempts": 2, "pause": (15, 25)}
 START = time.monotonic()
 STATE = Path(".state/seen.json")
 
@@ -36,13 +41,13 @@ def tx(el):
     return el.get_text(" ", strip=True) if el else ""
 
 
-def get(url):
-    for attempt in range(3):
+def get(url, attempts=3, pause=(8, 15)):
+    for attempt in range(attempts):
         if time.monotonic() - START > LI_BUDGET_S:
             raise Blocked("time budget used up by rate limiting")
-        time.sleep(random.uniform(8, 15))
+        time.sleep(random.uniform(*pause))
         r = requests.get(url, headers=H, timeout=30)
-        if r.status_code != 429 or attempt == 2:
+        if r.status_code != 429 or attempt == attempts - 1:
             break
         wait = 60 * (attempt + 1)
         print(f"[warn] HTTP 429, backing off {wait}s (attempt {attempt + 1}/3)")
@@ -79,7 +84,7 @@ def search():
             url = (f"{BASE}seeMoreJobPostings/search?keywords={quote_plus(s['keywords'])}"
                    f"&location={quote_plus(s['location'])}&f_TPR=r1209600&start={p * 10}"
                    + ("&f_WT=2" if s.get("remote") else ""))
-            found = parse_cards(get(url), bool(s.get("remote")))
+            found = parse_cards(get(url, **SEARCH_TRY), bool(s.get("remote")))
             print(f"[info] {s['keywords']} / {s['location']} remote={s.get('remote')} page {p + 1}: {len(found)}")
             for k, v in found.items():
                 cards.setdefault(k, v)
@@ -129,7 +134,7 @@ def main():
                 unopened.append(jid)
                 continue
             try:
-                soup = get(f"{BASE}jobPosting/{jid}")
+                soup = get(f"{BASE}jobPosting/{jid}", **DETAIL_TRY)
             except Blocked as e:  # keep what we have instead of discarding the whole run
                 blocked = str(e)
                 print(f"[warn] job pages blocked ({e}); posting {len(scored)} scored + card-only links")

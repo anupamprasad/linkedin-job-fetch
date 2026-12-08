@@ -20,7 +20,7 @@ Reads the user's personalised job listings on three portals and the hiring posts
 | Max jobs per alert | 15 across all portals (top by match %), unless the user asks for more |
 | **Freshness rule** | **Skip jobs posted more than 2 weeks ago** (all portals) |
 | **Location priority** | **Noida and Remote rank highest**; Gulf locations are acceptable for Naukrigulf (see `references/match-scoring.md`) |
-| **Apply threshold** | **Match ≥ 70%** (Good/Strong). 50–69% are alerted but not applied |
+| **Apply threshold** | **Match ≥ 70%** (Good/Strong) on LinkedIn and iimjobs; **≥ 60% on Naukrigulf** (Gulf jobs lose 8 location points by design, so 70% was unreachable). Below that: alerted, not applied |
 | **Apply cap** | At most 10 applications per portal per run |
 | Profile cache | `~/.linkedin-job-fetch/profile-cache.json`, valid for 7 days |
 | Application tracker | `~/.linkedin-job-fetch/applications.json` (status of every job ever applied/attempted) |
@@ -112,8 +112,8 @@ Use `references/match-scoring.md` (skills 45, title 20, experience 10, **locatio
 
 ### Step 6 — Rank & pick the apply list
 Sort by Match % desc; ties go to Noida/Remote, then recency. Keep the top 15 for the alert.
-The **apply list** is every kept job with Match ≥ 70%, apply type `easy_apply` or `portal_apply`, not already applied, up to 10 per portal. Everything else gets a status now:
-- 50–69% → `below_threshold`
+The **apply list** is every kept job at or above its portal's apply threshold (70%; Naukrigulf 60%), apply type `easy_apply` or `portal_apply`, not already applied, up to 10 per portal. Everything else gets a status now:
+- below the portal's apply threshold → `below_threshold`
 - `external` apply → `external_apply` (link only; never fill company career sites)
 - over the per-portal cap → `skipped_cap`
 
