@@ -1,4 +1,4 @@
-# Portal Guide — LinkedIn · Naukrigulf · iimjobs
+# Portal Guide — LinkedIn · Naukrigulf · iimjobs · LinkedIn feed
 
 Per-portal URLs, login check, listing extraction and apply flow. Portal markup changes often, so these steps find things **by visible text**, not by brittle class names. If a step doesn't match what's on screen, read the page text, adapt, and note it in the chat summary.
 
@@ -101,6 +101,31 @@ Experience is often in the title — "(12-18 yrs)" — use it for the experience
 2. Click **Apply**. iimjobs applies with the profile's CV. Recruiters may attach **screening questions** (notice period, current/expected CTC, free-text "Why you?"). Answer factual ones from the answers file. Free-text answers: only if the answers file has a `short_pitch`; otherwise close without submitting, `needs_input`.
 3. If asked to upload a CV or pay for a premium/priority apply, don't — close, `needs_input` ("CV upload requested") or skip the paid option and use the normal apply if offered.
 4. Success = "Applied successfully" / "Application submitted" / button turns to "Applied". Mark `applied`.
+
+---
+
+## 4. LinkedIn feed (hiring posts)
+
+Recruiters and hiring managers often announce openings as **posts** ("We're hiring a Delivery Manager…") that never appear under Jobs. This step reads them. It is **read-only**: no likes, comments, reposts, follows, DMs or emails.
+
+| | |
+|---|---|
+| Login check | Same as LinkedIn (§1) |
+| Sources | 1. Home feed https://www.linkedin.com/feed/ <br>2. Post search, latest first, past week — one per role: `https://www.linkedin.com/search/results/content/?keywords=<q>&datePosted=%22past-week%22&sortBy=%22date_posted%22` with `<q>` = `hiring "technical program manager"`, `hiring "project manager"`, `hiring "technical project manager"`, `hiring "delivery manager"`, `hiring "program manager"` (URL-encode) |
+| Extractor | `references/linkedin-feed-extract.js`: run it whole with Claude in Chrome `javascript_tool` on each page (it scrolls 4×, expands "…more" inside posts, and returns JSON) |
+| Post link | `https://www.linkedin.com/feed/update/<urn>/` (the extractor reads the URN; verified to open the same post) |
+| Budget | Home feed + up to 5 searches = 6 page loads |
+
+**What the extractor keeps**: not promoted; the **post body** (not the author's headline) names one of the user's roles (Program/Project/Delivery/Engagement/Release/Implementation Manager or Lead/Head, TPM, Scrum Master, Head of Delivery/PMO) **and** has a hiring signal (hiring, looking for, opening, vacancy, share CV, apply…); posted ≤ 14 days ago. Each result has `urn, url, author, headline, age_days, roles[], job_ids[], apply_links[], has_email, text`.
+
+**Then, per post (Claude reads `text`):**
+1. Drop posts that aren't actually an opening (e.g. someone announcing their own new job, "open to work", course ads, generic job-board spam listing 10+ unrelated roles).
+2. Pull out: **role**, **company** (from the text; else the author's company from the headline; else `Not specified`), **location**, **experience**, **salary** (only if written), **how to apply** — one of: `LinkedIn job` (post links `/jobs/view/<id>`), `link in post` (`apply_links`), `email / DM in post` (`has_email` or "DM me"), `comment "interested"`.
+3. A post that links a LinkedIn job (`job_ids`) → add that job to the normal LinkedIn job list (Step 4 onward: score, apply via Easy Apply). Don't list it twice.
+4. All other posts → score with `references/match-scoring.md` "Feed posts", de-duplicate (same author + same role, or same company + role as a job already in the alert), keep the top 10 with Match ≥ 50%.
+5. Tracker key `linkedin-post:<urn>`, status `feed_post` (alerted, not applied), so the same post isn't alerted again on later runs.
+
+**Never** apply through a feed post: don't send the email, DM the author, comment, or open external forms. The user follows up from the Slack link.
 
 ---
 

@@ -32,3 +32,10 @@ Jobs posted more than 2 weeks ago are never scored or shown (see SKILL.md Step 3
 - Be honest: don't inflate scores to make the list look better.
 - Always give a one-line reason (strongest overlap + biggest gap).
 - The % is an estimate from the visible job text and profile, not a LinkedIn metric. Say so once in the footer.
+
+## Feed posts (LinkedIn hiring posts)
+Same rubric, using what the post says. Posts are short, so missing parts score neutral rather than zero:
+- **Skills (45)**: keywords in the post text; if the post lists no skills, give 25 (role match alone).
+- **Title (20)**, **Location (20)**, **Industry (5)**: as for jobs.
+- **Experience (10)**: as for jobs; not stated → 5.
+Cap feed-post matches at 84% (Good) unless the post includes a full JD: a post is rarely enough to call a Strong match.

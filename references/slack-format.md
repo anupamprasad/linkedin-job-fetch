@@ -29,8 +29,27 @@ Found **{N}** relevant jobs across LinkedIn ({a}), Naukrigulf ({b}), iimjobs ({c
 **2. {Job Title}** ...
 
 ---
+
+:mega: **From your LinkedIn feed — {f} hiring posts**
+
+**F1. {Role}** · {Company}  {match_emoji} **{Match}%**
+:round_pushpin: {Location} · :hourglass_flowing_sand: {Experience}
+:bust_in_silhouette: Posted by {Author}, {headline ≤ 60 chars} · {x days ago}
+:envelope_with_arrow: How to apply: {LinkedIn job / link in post / email or DM in post / comment}
+:link: [View post on LinkedIn]({post_url})
+
+**F2. ...**
+
+---
 _Match % is an estimate from your profile vs. the job description. Scanned {s} jobs, skipped {o} older than 2 weeks. {Portal skipped: reason.} Sources: LinkedIn, Naukrigulf, iimjobs · {HH:MM IST}_
 ```
+
+## Feed-posts section
+- After the numbered jobs, before the footer. Omit it entirely when there are no feed posts.
+- Max 10 posts, numbered F1, F2… best match first. No application-status line (posts are never auto-applied).
+- **Never copy an email address or phone number from a post into Slack**; say "email in post" and link the post.
+- If the message gets long, the feed section is what moves to the thread reply first.
+- Header line of the message also counts posts: `… iimjobs ({c}) · {f} hiring posts from your feed`.
 
 ## Application status line
 

@@ -1,8 +1,14 @@
 name: Job Fetch - LinkedIn + iimjobs (daily 10:00 IST)
 
 on:
+  # GitHub starts scheduled runs late at busy times (observed: 9-11 hours late) and can drop them.
+  # Several slots + the "already posted today" guard below = one alert per day, as close to 10:00 IST as possible.
+  # Off-the-hour minutes avoid GitHub's top-of-hour queue.
   schedule:
-    - cron: "30 4 * * *"   # 04:30 UTC = 10:00 AM IST (GitHub cron is UTC; runs can start a few minutes late)
+    - cron: "33 4 * * *"   # 10:03 IST (primary)
+    - cron: "7 5 * * *"    # 10:37 IST (fallback)
+    - cron: "41 5 * * *"   # 11:11 IST (fallback)
+    - cron: "17 7 * * *"   # 12:47 IST (last fallback)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -22,19 +28,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: Today's date (IST)
+        id: day
+        run: echo "ist=$(TZ=Asia/Kolkata date +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Already posted today?
+        id: posted
+        uses: actions/cache/restore@v5
+        with:
+          path: .posted
+          key: posted-${{ steps.day.outputs.ist }}
+          lookup-only: true
+
+      - name: Skip (today's alert already sent by an earlier slot)
+        if: steps.posted.outputs.cache-hit == 'true' && github.event_name == 'schedule'
+        run: echo "Alert for ${{ steps.day.outputs.ist }} already posted; nothing to do."
+
       - uses: actions/checkout@v7
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
 
       - uses: actions/setup-python@v7
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         with:
           python-version: "3.12"
 
       - name: Install dependencies
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         run: pip install "requests>=2.31,<3" "beautifulsoup4>=4.12,<5"
 
       - name: Unit tests (scoring, parsing, end-to-end with stubbed network)
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         run: python -m unittest discover -s tests -v
 
       - name: Restore seen-jobs state
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         uses: actions/cache@v5
         with:
           path: .state
@@ -42,7 +69,20 @@ jobs:
           restore-keys: seen-
 
       - name: Fetch LinkedIn + iimjobs jobs and post to Slack
+        id: fetch
+        if: steps.posted.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
         run: python -u scripts/job_fetch_public.py
+
+      - name: Mark today's alert as sent
+        if: steps.fetch.outcome == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        run: mkdir -p .posted && date -u > .posted/sent
+
+      - name: Save "posted today" marker
+        if: steps.fetch.outcome == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        uses: actions/cache/save@v5
+        with:
+          path: .posted
+          key: posted-${{ steps.day.outputs.ist }}

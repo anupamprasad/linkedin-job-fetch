@@ -1,12 +1,12 @@
 ---
 name: linkedin-job-fetch
-description: Fetch relevant job matches for the user from three portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukrigulf recommended jobs and iimjobs — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to the good matches (LinkedIn Easy Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
+description: Fetch relevant job matches for the user from three portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukrigulf recommended jobs and iimjobs — plus hiring posts in the user's LinkedIn feed ("We're hiring a Delivery Manager…") — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to the good matches (LinkedIn Easy Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, check the LinkedIn feed for hiring posts, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
 compatibility: Needs a Chrome browser tool (Claude in Chrome preferred for applying, or the Control Chrome connector with execute_javascript) and the Slack connector. Filesystem access (Cowork / Claude Code) for the profile cache, the application tracker and the apply-answers file.
 ---
 
-# Job Fetch & Apply (LinkedIn · Naukrigulf · iimjobs) → Slack Alert
+# Job Fetch & Apply (LinkedIn · Naukrigulf · iimjobs + LinkedIn feed) → Slack Alert
 
-Reads the user's personalised job listings on three portals through Chrome, scores them against the user's profile, applies to the good matches, records the outcome, and posts one digest to Slack.
+Reads the user's personalised job listings on three portals and the hiring posts in their LinkedIn feed through Chrome, scores them against the user's profile, applies to the good matches, records the outcome, and posts one digest to Slack.
 
 ## Fixed configuration
 
@@ -14,6 +14,7 @@ Reads the user's personalised job listings on three portals through Chrome, scor
 |---|---|
 | Profile (matching baseline) | https://www.linkedin.com/in/prasad-a/ (+ `profile.json` in this repo) |
 | Portals | **LinkedIn** https://www.linkedin.com/jobs/ · **Naukrigulf** https://www.naukrigulf.com/jobseeker/recojobs · **iimjobs** https://www.iimjobs.com |
+| LinkedIn feed | Home feed + post search (past week, latest) for the user's roles: hiring **posts**, alerted only, never applied through (see `references/portals.md` §4) |
 | Browser | Chrome (user's own profile, so existing sessions on all three portals are reused) |
 | Slack channel | `#job-alert` (private; channel ID `C0CN4CLGT5H`; if that ID fails, re-find it with `slack_search_channels`) |
 | Max jobs per alert | 15 across all portals (top by match %), unless the user asks for more |
@@ -38,7 +39,7 @@ Login check (every run, per portal — URLs in `references/portals.md`): if the 
 ## Browser rules (important)
 
 1. **Use one dedicated tab.** Open it with `open_url` (`new_tab: true`) / `tabs_create_mcp`, get its ID once, and pass that tab ID on **every** later call. Never rely on "the current tab". Close the dedicated tab at the end.
-2. **Touch only the three portals.** Never read, script or navigate the user's other tabs.
+2. **Touch only the three portals** (LinkedIn includes its feed and post search). Never read, script or navigate the user's other tabs.
 3. **Wait for SPAs to render.** If page text is empty or very short (< ~1,000 chars), read again. Retry up to 3 times, then report it.
 4. **Intermittent error.** "Chrome is not running" after tabs were listed fine usually means a transient failure or that Chrome's *View → Developer → Allow JavaScript from Apple Events* (macOS) is off. Retry once; if it persists, tell the user.
 5. **`execute_javascript` quirks.** Always return a string (`JSON.stringify(...)`). No `await`/`setTimeout`: wait by making another call. Clicking with the Control Chrome connector is done with `element.click()` in JavaScript; with Claude in Chrome use its click action.
@@ -76,7 +77,7 @@ Canonical link is `https://www.linkedin.com/jobs/view/<id>/`. Cards that say **"
     "url":"https://www.linkedin.com/jobs/view/4123456789/","score":88,
     "status":"applied","status_at":"2026-12-07T10:12:00+05:30","note":""}}
   ```
-  Statuses: `applied` · `already_applied` · `needs_input` · `external_apply` · `below_threshold` · `failed` · `skipped_cap` · `skipped_by_user`. Read it at the start of every run; write it after every application attempt (not only at the end), so a crash doesn't lose status.
+  Statuses: `applied` · `already_applied` · `feed_post` (LinkedIn feed post, key `linkedin-post:<urn>`, alerted only) · `needs_input` · `external_apply` · `below_threshold` · `failed` · `skipped_cap` · `skipped_by_user`. Read it at the start of every run; write it after every application attempt (not only at the end), so a crash doesn't lose status.
 - **Apply answers** — `~/.linkedin-job-fetch/apply-answers.json`, filled in by the user from `references/apply-answers.example.json` (notice period, current/expected CTC, relocation, work authorisation, etc.). The skill only ever reads it. If it's missing, tell the user once and still apply where no extra questions are asked.
 - **Never store** passwords, cookies, tokens, OTPs, phone, email, or full profile text in any of these files.
 - **No access to the user's files** (e.g. Claude in Chrome alone): skip caching; keep the tracker in memory for this run, and in the Slack alert rely on the portal's own "Applied" badge to avoid re-applying.
@@ -93,6 +94,8 @@ For each portal, in this order — **LinkedIn → Naukrigulf → iimjobs** — d
 3. **iimjobs** — the logged-in recommended / "Jobs for you" feed, plus a search for the same roles filtered to the user's experience band (12–20 yrs) and Noida / Delhi NCR / Remote.
 
 Tag each card with its `portal` and portal job ID. De-duplicate within a portal by job ID, and across portals by normalised company + title (keep the version whose portal the skill can apply on, preferring LinkedIn Easy Apply).
+
+4. **LinkedIn feed (hiring posts)** — after LinkedIn Jobs, in the same tab: run `references/linkedin-feed-extract.js` on the home feed and on each post-search URL in `references/portals.md` §4, then follow that section's per-post steps (filter real openings, extract role/company/location/experience/how to apply, move posts linking a LinkedIn job into the job list, score the rest). Skip posts already in the tracker as `feed_post`.
 
 **Drop** any job whose tracker status is `applied` or `already_applied`, and any card the portal itself marks "Applied".
 
@@ -134,15 +137,16 @@ For each job in the apply list, follow the portal's apply steps in `references/p
 - **Stop applying on that portal** at any CAPTCHA, OTP, "unusual activity", rate-limit or daily-limit message. Mark the remaining jobs `failed` (note: "stopped: <reason>"), report it, and continue with the next portal.
 
 ### Step 8 — Send the Slack alert to #job-alert
-Load Slack tools via `tool_search` ("slack send message"), then `slack_send_message` with `channel_id` = `C0CN4CLGT5H`. Follow `references/slack-format.md`: one message covering all three portals, each job showing its **portal** and **application status** (`:white_check_mark: Applied`, etc.), plus a summary line of applications sent. This Slack tool takes standard Markdown (`**bold**`, `[text](url)`), not Slack's native `*bold*` / `<url|text>`.
+Load Slack tools via `tool_search` ("slack send message"), then `slack_send_message` with `channel_id` = `C0CN4CLGT5H`. Follow `references/slack-format.md`: one message covering all three portals, each job showing its **portal** and **application status** (`:white_check_mark: Applied`, etc.), plus a summary line of applications sent, then the **"From your LinkedIn feed"** section (top 10 hiring posts with role, company, location, experience, who posted, how to apply and the post link). Write each feed post to the tracker as `feed_post` after the message is sent. This Slack tool takes standard Markdown (`**bold**`, `[text](url)`), not Slack's native `*bold*` / `<url|text>`.
 
 ### Step 9 — Clean up and confirm in chat
-Close the dedicated tab. Reply in 3–5 lines: jobs scanned per portal, how many skipped as older than 2 weeks, **how many applied (per portal)**, how many need the user's input (and which questions), the top match, and the Slack message link. Mention any portal that was skipped and why.
+Close the dedicated tab. Reply in 3–5 lines: jobs scanned per portal, hiring posts found in the feed, how many skipped as older than 2 weeks, **how many applied (per portal)**, how many need the user's input (and which questions), the top match, and the Slack message link. Mention any portal that was skipped and why.
 
 ## If nothing is found
 Scheduled run: post one short line to #job-alert ("No new matching jobs in the last 2 weeks on LinkedIn, Naukrigulf or iimjobs"). Interactive run: tell the user in chat.
 
 ## Guardrails
+- **Feed is read-only.** Never like, comment on, repost or follow a post, DM its author, or email the address in it. Expanding "…more" inside a post is the only click.
 - **Apply is the only write action.** The skill may click Easy Apply / Apply / Next / Review / Submit for jobs on the apply list. Never click Save, Follow, Message, Connect, "Promote", paid/premium upsells, and never change the user's profile, resume, job preferences or alert settings.
 - **No new accounts, no external career sites, no file uploads, no payments.** Jobs that redirect off-portal are alerted with a link only.
 - **Honest answers only.** Every screening answer must come from `apply-answers.json` or the profile. When in doubt, `needs_input`.
