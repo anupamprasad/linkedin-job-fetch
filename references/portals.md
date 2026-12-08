@@ -24,16 +24,17 @@ if(el){el.click();} JSON.stringify({clicked: el ? (el.innerText||el.getAttribute
 | Apply type | Detail page button says **Easy Apply** → `easy_apply`; says **Apply** with an external-link icon → `external` |
 
 **Easy Apply flow**
-1. Open the job page; confirm the title/company match the apply list entry and no "Applied … ago" badge is shown (else `already_applied`).
-2. Click **Easy Apply**. A modal opens (`[role=dialog]`, heading "Apply to <Company>").
+1. Open the job page; confirm the title/company match the apply list entry and no "Application submitted" / "Applied … ago" text is shown (else `already_applied`).
+2. Click **Easy Apply** (button `aria-label="Easy Apply to this job"`). The modal is a native `<dialog open>` (not `role=dialog`): select it with `document.querySelector('dialog[open]')`.
 3. Loop, at most 8 steps:
-   - Read the modal text. **Contact info** and **Resume** steps are pre-filled: keep the resume LinkedIn selects (the user's most recent). Don't upload.
-   - **Additional questions**: fill each empty required field from `apply-answers.json` / profile (see "Answer mapping" below). If any required field can't be answered honestly → click the modal's close (×), choose **Discard**, mark `needs_input` with the question text.
-   - Uncheck **"Follow <Company>"** on the review step if it is ticked (not an application requirement).
+   - Read the dialog text and its inputs. **Contact info** and **Resume** steps are pre-filled: keep the resume LinkedIn selects (the user's most recent). Don't upload.
+   - **Additional questions**: LinkedIn often pre-fills answers the user saved on earlier applications; keep those (they're the user's own) and report them in the tracker note. Fill each *empty required* field (label ends with `*`, or a radio group with nothing checked) from `apply-answers.json` / profile (see "Answer mapping"). Optional fields (e.g. Middle name) may stay empty. If any required field can't be answered honestly → close with the dialog's **×** (top-right of the dialog), choose **Save** in "Save this application?" so the user can finish it, and mark `needs_input` with the question text.
    - Click **Next** / **Review** until the button says **Submit application**.
-4. On the review step, check company + title once more, then click **Submit application**.
-5. Success = text "Your application was sent" / "Application submitted" or the job page now shows "Applied". Close the confirmation (**Done**/×). Mark `applied`.
-6. Validation error shown in the modal that you can't fix from the answers file → discard, `needs_input`.
+4. On the review step, check company + title once more, untick the **"Follow <Company>"** checkbox, then click **Submit application**.
+5. Success = page text "Application submitted" / "Your application was sent". Mark `applied`.
+6. Validation error you can't fix from the answers file → × → Save, `needs_input`.
+
+Typical `needs_input` questions seen: years with a specific technology or AI/ML, legal declarations (criminal record, health/leave, passport, prior employment or interviews with the company), night shifts, domain-specific experience (ITSM implementations, Salesforce). Add answers to `apply-answers.json` (e.g. under `skill_years` or new keys) to let future runs complete them.
 
 ---
 

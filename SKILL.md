@@ -45,28 +45,21 @@ Login check (every run, per portal — URLs in `references/portals.md`): if the 
 5. **`execute_javascript` quirks.** Always return a string (`JSON.stringify(...)`). No `await`/`setTimeout`: wait by making another call. Clicking with the Control Chrome connector is done with `element.click()` in JavaScript; with Claude in Chrome use its click action.
 
 ### LinkedIn: scrolling and extracting cards
-The results list lazy-loads in an inner scrollable container. Scroll it, then read.
+LinkedIn now redirects `/jobs/search/` to `/jobs/search-results/` (AI search). That page **drops the `location` and `f_WT` (remote) filters**, so put the place in the keywords instead (`Technical Program Manager Noida`, `Delivery Manager remote`) and keep `f_TPR=r1209600` (2 weeks) and `f_AL=true` (Easy Apply). Cards no longer carry a job-ID attribute; the ID sits in React props (`bindableModifiers`). One call scrolls and extracts:
 
 ```js
-// call 1..3 times, each in its own execute_javascript call, then extract
-var els=[...document.querySelectorAll('div,ul,section')]
-  .filter(e=>e.scrollHeight>e.clientHeight+200 && getComputedStyle(e).overflowY!='visible');
-els.forEach(e=>e.scrollTo(0,e.scrollHeight));
-JSON.stringify({scrolled:els.length})
-```
-
-```js
-var seen={},jobs=[];
-document.querySelectorAll('[componentkey^="job-card-component-ref-"]').forEach(c=>{
-  var id=c.getAttribute('componentkey').replace('job-card-component-ref-','');
-  if(seen[id])return; seen[id]=1;
-  var p=(c.innerText||'').split('\n').map(s=>s.trim()).filter(Boolean);
-  jobs.push({id:id,title:p[0],lines:p.slice(1,8).join(' | ').slice(0,160)});
-});
-JSON.stringify({total:jobs.length,jobs:jobs})
+for(let i=0;i<3;i++){[...document.querySelectorAll('div,ul,section,main')].filter(e=>e.scrollHeight>e.clientHeight+200&&/auto|scroll/.test(getComputedStyle(e).overflowY)).forEach(e=>e.scrollTo(0,e.scrollHeight));await new Promise(r=>setTimeout(r,1800));}
+var posted=[...document.querySelectorAll('p,span,div')].filter(e=>e.children.length==0&&/^Posted /.test((e.textContent||'').trim()));
+function card(p){var c=p;for(var i=0;i<12&&c.parentElement;i++){if((c.parentElement.innerText.match(/\bPosted /g)||[]).length>=2)break;c=c.parentElement;}return c}
+function idOf(c){var f=c[Object.keys(c).find(k=>k.startsWith('__reactFiber'))];for(var n=0;n<8&&f;n++,f=f.return){var p=f.memoizedProps;if(p&&p.bindableModifiers){var m=JSON.stringify(p.bindableModifiers).match(/"stringValue":"(\d{9,11})"/);if(m)return m[1];}}return null}
+JSON.stringify(posted.map(card).map(c=>idOf(c)+' | '+[...new Set(c.innerText.split('\n').map(s=>s.trim()).filter(s=>s&&s!=='·'))].slice(0,7).join(' | ').slice(0,140)))
 ```
 
 Canonical link is `https://www.linkedin.com/jobs/view/<id>/`. Cards that say **"Easy Apply"** are the ones the skill can apply to.
+
+**Tool output is capped (~1,000 chars).** Keep each extraction's return value short (filter to role-relevant titles in the page, return compact lines), or stash results in `localStorage` under `jf_*` keys across page loads and read them back in chunks; remove the `jf_*` keys at the end of the run. Don't name a variable `top` (it clashes with `window.top`).
+
+**Stability.** Long `browser_batch` runs on LinkedIn drop the extension connection, and some job pages freeze the renderer (seen on 2026-12-08). Open one job per call; if a page times out twice, skip that job, note it in the alert footer, and open a fresh tab if the tab stays frozen.
 
 ## Local files (temporary, non-secret)
 
@@ -89,7 +82,7 @@ Unless a fresh cache exists, open the LinkedIn profile in the dedicated tab and 
 
 ### Step 2 — Collect listings from all three portals (aim for 25+ LinkedIn, 15+ each elsewhere)
 For each portal, in this order — **LinkedIn → Naukrigulf → iimjobs** — do the login check, then collect cards as described in `references/portals.md`:
-1. **LinkedIn** — https://www.linkedin.com/jobs/ ("Jobs that match your profile" / "More jobs for you"), plus searches for `Technical Program Manager` and `Delivery Manager` with `&f_TPR=r1209600` (last 2 weeks), `&location=Noida` or `&f_WT=2` (remote). Add `&f_AL=true` to bias toward Easy Apply jobs.
+1. **LinkedIn** — https://www.linkedin.com/jobs/ ("Jobs that match your profile" / "More jobs for you"), plus searches `https://www.linkedin.com/jobs/search-results/?keywords=<role> <place>&f_TPR=r1209600&f_AL=true` for `Technical Program Manager`, `Delivery Manager`, `Program Manager` with `Noida` and `remote` (see "LinkedIn: scrolling and extracting cards").
 2. **Naukrigulf** — https://www.naukrigulf.com/jobseeker/recojobs (recommended jobs), plus a keyword search for the same roles if the reco list is thin.
 3. **iimjobs** — the logged-in recommended / "Jobs for you" feed, plus a search for the same roles filtered to the user's experience band (12–20 yrs) and Noida / Delhi NCR / Remote.
 
