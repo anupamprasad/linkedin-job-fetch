@@ -24,6 +24,7 @@ Reads the user's personalised job listings on three portals and the hiring posts
 | **Apply cap** | At most 10 applications per portal per run |
 | Profile cache | `~/.linkedin-job-fetch/profile-cache.json`, valid for 7 days |
 | Application tracker | `~/.linkedin-job-fetch/applications.json` (status of every job ever applied/attempted) |
+| **Resume** | `Anupam Prasad - Delivery Manager Resume.pdf` (updated 2026-12-18). Already uploaded to LinkedIn saved resumes and the Naukrigulf profile CV; local copy `~/.linkedin-job-fetch/Anupam Prasad - Delivery Manager Resume.pdf`. Always apply with this one |
 | Apply answers | `~/.linkedin-job-fetch/apply-answers.json` (template: `references/apply-answers.example.json`) |
 
 Per-portal URLs, login checks, extraction and apply steps are in **`references/portals.md`**. Read it before Step 2.
@@ -108,7 +109,7 @@ Pre-rank by title fit and location (Noida/Remote first), then open about 10–15
 - **Apply type**: `easy_apply` (LinkedIn Easy Apply), `portal_apply` (Naukrigulf / iimjobs in-site Apply), or `external` (redirects to a company site)
 
 ### Step 5 — Compute Profile Match %
-Use `references/match-scoring.md` (skills 45, title 20, experience 10, **location 20**, industry 5). Experience fit matters: a role whose required range is far below or above the user's ~15 years scores low. Round, add a one-line reason. Drop anything under 50%, unless fewer than 3 jobs remain.
+Use `references/match-scoring.md` (skills 45, title 20, experience 10, **location 20**, industry 5). Experience fit matters: a role whose required range is far below or above the user's ~16 years scores low. Round, add a one-line reason. Drop anything under 50%, unless fewer than 3 jobs remain.
 
 ### Step 6 — Rank & pick the apply list
 Sort by Match % desc; ties go to Noida/Remote, then recency. Keep the top 15 for the alert.
@@ -121,9 +122,9 @@ The **apply list** is every kept job at or above its portal's apply threshold (7
 
 ### Step 7 — Apply
 For each job in the apply list, follow the portal's apply steps in `references/portals.md`. General rules:
-- **Use what's already on the portal**: the resume/CV and contact details saved in the user's account. Never upload a new file and never edit the user's profile.
-- **Screening questions**: answer only from `apply-answers.json` and the profile (e.g. total years of experience = 15). For a skill-specific "years with X" question, use the profile's years only when the skill is clearly in the profile; otherwise leave the job. **Never guess, never invent, never tick a box the answers file doesn't support.** If any required question can't be answered → close the dialog without submitting, mark `needs_input` with the question text in `note`.
-- Before the final **Submit**, read the review step to confirm it is the right job and the right resume. After submitting, confirm success from the page ("Application sent", "Applied", "Successfully applied"). Only then mark `applied`.
+- **Resume**: always apply with the configured resume (`Anupam Prasad - Delivery Manager Resume.pdf`). On LinkedIn select it in the Resume step (it is in the saved resumes; it is the newest, but check the name). Naukrigulf and iimjobs use the profile CV. If a portal asks for a CV upload during apply, upload only that file from `~/.linkedin-job-fetch/`; if the upload is refused, mark `needs_input` ("resume upload needed"). Use the contact details saved on the portal and never edit the rest of the profile.
+- **Screening questions**: answer only from `apply-answers.json` and the profile (e.g. total years of experience = 16). For a skill-specific "years with X" question, use the profile's years only when the skill is clearly in the profile; otherwise leave the job. **Never guess, never invent, never tick a box the answers file doesn't support.** If any required question can't be answered → close the dialog without submitting, mark `needs_input` with the question text in `note`.
+- Before the final **Submit**, read the review step to confirm it is the right job and that the resume shown is `Anupam Prasad - Delivery Manager Resume.pdf`. After submitting, confirm success from the page ("Application sent", "Applied", "Successfully applied"). Only then mark `applied`.
 - Portal already shows "Applied" → `already_applied`.
 - Anything goes wrong (dialog won't open, error, unexpected page) → `failed` with a short note; move on.
 - Write the tracker after **each** job. Pace normally (a few seconds between applications).
@@ -140,8 +141,8 @@ Scheduled run: post one short line to #job-alert ("No new matching jobs in the l
 
 ## Guardrails
 - **Feed is read-only.** Never like, comment on, repost or follow a post, DM its author, or email the address in it. Expanding "…more" inside a post is the only click.
-- **Apply is the only write action.** The skill may click Easy Apply / Apply / Next / Review / Submit for jobs on the apply list. Never click Save, Follow, Message, Connect, "Promote", paid/premium upsells, and never change the user's profile, resume, job preferences or alert settings.
-- **No new accounts, no external career sites, no file uploads, no payments.** Jobs that redirect off-portal are alerted with a link only.
+- **Apply is the only write action.** The skill may click Easy Apply / Apply / Next / Review / Submit for jobs on the apply list. Never click Save, Follow, Message, Connect, "Promote", paid/premium upsells, and never change the user's profile, job preferences or alert settings (the only exception is selecting/uploading the configured resume, above).
+- **No new accounts, no external career sites, no payments; the only file ever uploaded is the configured resume.** Jobs that redirect off-portal are alerted with a link only.
 - **Honest answers only.** Every screening answer must come from `apply-answers.json` or the profile. When in doubt, `needs_input`.
 - **Light touch.** One pass, at most ~20 page loads per portal plus the apply flows, at most 10 applications per portal per run, normal pacing, no looped reruns. Portal terms restrict automation; stay on the user's own feeds and accounts.
 - **Stop on friction.** CAPTCHA, OTP, rate-limit or "unusual activity" → stop that portal, report, let the user decide.

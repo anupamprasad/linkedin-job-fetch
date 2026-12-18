@@ -2,7 +2,7 @@
   "name": "Anupam Prasad",
   "profile_url": "https://www.linkedin.com/in/prasad-a/",
   "current_title": "Delivery Manager Level 2 (Spinny)",
-  "years_experience": 15,
+  "years_experience": 16,
   "location": "Noida, Uttar Pradesh, India",
   "skills_target_hits": 11,
   "searches": [
@@ -14,12 +14,12 @@
   "skill_groups": {
     "Agile/Scrum": ["agile", "scrum", "kanban", "\\bsafe\\b"],
     "Jira & delivery tools": ["jira", "confluence", "azure devops", "asana", "trello", "ms project"],
-    "Program/project mgmt": ["program management", "programme management", "project management", "delivery management", "roadmap", "release management", "release planning", "sprint", "milestone"],
+    "Program/project mgmt": ["program management", "programme management", "project management", "delivery management", "roadmap", "release management", "release planning", "release readiness", "sprint", "milestone", "capacity planning", "\\bokrs?\\b", "predictability"],
     "Stakeholder mgmt": ["stakeholder", "cross[- ]functional", "steering", "executive"],
-    "AI & automation": ["\\bai\\b", "automation", "\\bn8n\\b", "\\bllm", "generative", "\\bagents?\\b"],
+    "AI & automation": ["\\bai\\b", "automation", "\\bn8n\\b", "\\bllm", "generative", "\\bagents?\\b", "prompt engineering", "claude"],
     "Engineering/CI-CD/cloud": ["ci/cd", "devops", "devsecops", "\\baws\\b", "cloud", "microservices", "\\bapis?\\b", "react", "mobile app"],
-    "QA & quality": ["\\bqa\\b", "quality assurance", "test automation", "testing"],
-    "Analytics/KPIs": ["analytics", "\\bkpis?\\b", "metrics", "dashboard"],
+    "QA & quality": ["\\bqa\\b", "quality assurance", "test automation", "testing", "\\buat\\b", "\\brca\\b"],
+    "Analytics/KPIs": ["analytics", "\\bkpis?\\b", "metrics", "dashboard", "\\bslas?\\b", "superset"],
     "Vendor/budget/risk": ["vendor", "budget", "risk", "\\braid\\b", "financial tracking"],
     "Python & scripting": ["python", "scripting"]
   },
@@ -31,5 +31,5 @@
     {"pattern": "\\bsap\\b", "penalty": 6, "label": "SAP"},
     {"pattern": "salesforce", "penalty": 5, "label": "Salesforce"}
   ],
-  "industry_pattern": "fintech|gaming|saas|\\bai\\b|genai|\\bllm|automation|mobile"
+  "industry_pattern": "fintech|gaming|saas|e-?commerce|marketplace|\\bai\\b|genai|\\bllm|automation|mobile"
 }

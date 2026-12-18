@@ -27,7 +27,7 @@ if(el){el.click();} JSON.stringify({clicked: el ? (el.innerText||el.getAttribute
 1. Open the job page; confirm the title/company match the apply list entry and no "Application submitted" / "Applied … ago" text is shown (else `already_applied`).
 2. Click **Easy Apply** (button `aria-label="Easy Apply to this job"`). The modal is a native `<dialog open>` (not `role=dialog`): select it with `document.querySelector('dialog[open]')`.
 3. Loop, at most 8 steps:
-   - Read the dialog text and its inputs. **Contact info** and **Resume** steps are pre-filled: keep the resume LinkedIn selects (the user's most recent). Don't upload.
+   - Read the dialog text and its inputs. **Contact info** and **Resume** steps are pre-filled: make sure the selected resume is **Anupam Prasad - Delivery Manager Resume.pdf** (click its card if another is selected; if it is missing, upload it from `~/.linkedin-job-fetch/`). Untick nothing else.
    - **Additional questions**: LinkedIn often pre-fills answers the user saved on earlier applications; keep those (they're the user's own) and report them in the tracker note. Fill each *empty required* field (label ends with `*`, or a radio group with nothing checked) from `apply-answers.json` / profile (see "Answer mapping"). Optional fields (e.g. Middle name) may stay empty. If any required field can't be answered honestly → close with the dialog's **×** (top-right of the dialog), choose **Save** in "Save this application?" so the user can finish it, and mark `needs_input` with the question text.
    - Click **Next** / **Review** until the button says **Submit application**.
 4. On the review step, check company + title once more, untick the **"Follow <Company>"** checkbox, then click **Submit application**.
@@ -66,7 +66,7 @@ Scroll the window (`window.scrollTo(0,document.body.scrollHeight)`) 2–3 times 
 **Apply flow**
 1. Open the job page; if it shows "Applied" → `already_applied`.
 2. Click **Apply**. Naukrigulf applies with the CV on the user's profile. If it opens a questionnaire / "Recruiter questions", answer only from the answers file; otherwise close it without submitting and mark `needs_input`.
-3. If a "Your profile is incomplete / update CV" prompt appears, **don't edit the profile**: close it, mark `needs_input` ("profile update requested").
+3. The profile CV is `Anupam Prasad - Delivery Manager Resume.pdf` (uploaded 2026-12-18). If a "Your profile is incomplete / update CV" prompt appears, **don't edit the profile**: close it, mark `needs_input` ("profile update requested").
 4. Success = "Applied successfully" / "You have applied" / button turns to "Applied". Mark `applied`.
 5. Mostly Gulf locations (UAE, KSA, Qatar…): score them with the Gulf rule in `match-scoring.md`.
 
@@ -100,7 +100,7 @@ Experience is often in the title — "(12-18 yrs)" — use it for the experience
 **Apply flow**
 1. Open the job page; "Applied" shown → `already_applied`.
 2. Click **Apply**. iimjobs applies with the profile's CV. Recruiters may attach **screening questions** (notice period, current/expected CTC, free-text "Why you?"). Answer factual ones from the answers file. Free-text answers: only if the answers file has a `short_pitch`; otherwise close without submitting, `needs_input`.
-3. If asked to upload a CV or pay for a premium/priority apply, don't — close, `needs_input` ("CV upload requested") or skip the paid option and use the normal apply if offered.
+3. If asked to upload a CV, upload `~/.linkedin-job-fetch/Anupam Prasad - Delivery Manager Resume.pdf` (if the upload is refused: close, `needs_input` "CV upload requested"). If asked to pay for a premium/priority apply, don't or skip the paid option and use the normal apply if offered.
 4. Success = "Applied successfully" / "Application submitted" / button turns to "Applied". Mark `applied`.
 
 ---
