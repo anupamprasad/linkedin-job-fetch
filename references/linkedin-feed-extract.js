@@ -18,7 +18,8 @@ cards.forEach(c=>c.querySelectorAll('button').forEach(b=>{if(/^(…|\.\.\.)?\s*(
 await new Promise(r=>setTimeout(r,800));
 var out=[],stats={cards:cards.length,promoted:0,noRole:0,noHire:0,old:0};
 cards.forEach(c=>{
-  var raw=(c.innerText||'').normalize('NFKC')  // NFKC turns 𝐇𝐢𝐫𝐢𝐧𝐠-style bold unicode into plain text, t=raw.replace(/\s*\n+\s*/g,' | ');
+  // NFKC turns 𝐇𝐢𝐫𝐢𝐧𝐠-style bold unicode into plain text
+  var raw=(c.innerText||'').normalize('NFKC'), t=raw.replace(/\s*\n+\s*/g,' | ');
   if(/\|\s*Promoted\s*\|/.test(t)){stats.promoted++;return;}
   // split header (author, headline, age) from the post body, so the author's own headline never counts as a role
   var am=t.match(/\|\s*(?:now|\d+\s*(?:m|h|d|w|mo|y))\s*•[^|]*\|/), head=am?t.slice(0,am.index):'', body=am?t.slice(am.index+am[0].length):t;
