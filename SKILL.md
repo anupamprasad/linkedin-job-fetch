@@ -1,30 +1,30 @@
 ---
 name: linkedin-job-fetch
-description: Fetch relevant job matches for the user from three portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukrigulf recommended jobs and iimjobs — plus hiring posts in the user's LinkedIn feed ("We're hiring a Delivery Manager…") — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to the good matches (LinkedIn Easy Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, check the LinkedIn feed for hiring posts, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
+description: Fetch relevant job matches for the user from four portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukri.com, Naukrigulf recommended jobs and iimjobs — plus hiring posts in the user's LinkedIn feed ("We're hiring a Delivery Manager…") — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to the good matches (LinkedIn Easy Apply, Naukri.com Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, check the LinkedIn feed for hiring posts, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
 compatibility: Needs a Chrome browser tool (Claude in Chrome preferred for applying, or the Control Chrome connector with execute_javascript) and the Slack connector. Filesystem access (Cowork / Claude Code) for the profile cache, the application tracker and the apply-answers file.
 ---
 
-# Job Fetch & Apply (LinkedIn · Naukrigulf · iimjobs + LinkedIn feed) → Slack Alert
+# Job Fetch & Apply (LinkedIn · Naukri.com · Naukrigulf · iimjobs + LinkedIn feed) → Slack Alert
 
-Reads the user's personalised job listings on three portals and the hiring posts in their LinkedIn feed through Chrome, scores them against the user's profile, applies to the good matches, records the outcome, and posts one digest to Slack.
+Reads the user's personalised job listings on four portals and the hiring posts in their LinkedIn feed through Chrome, scores them against the user's profile, applies to the good matches, records the outcome, and posts one digest to Slack.
 
 ## Fixed configuration
 
 | Setting | Value |
 |---|---|
 | Profile (matching baseline) | https://www.linkedin.com/in/prasad-a/ (+ `profile.json` in this repo) |
-| Portals | **LinkedIn** https://www.linkedin.com/jobs/ · **Naukrigulf** https://www.naukrigulf.com/jobseeker/recojobs · **iimjobs** https://www.iimjobs.com |
+| Portals | **LinkedIn** https://www.linkedin.com/jobs/ · **Naukri.com** https://www.naukri.com/mnjuser/recommendedjobs · **Naukrigulf** https://www.naukrigulf.com/jobseeker/recojobs · **iimjobs** https://www.iimjobs.com |
 | LinkedIn feed | Home feed + post search (past week, latest) for the user's roles: hiring **posts**, alerted only, never applied through (see `references/portals.md` §4) |
-| Browser | Chrome (user's own profile, so existing sessions on all three portals are reused) |
+| Browser | Chrome (user's own profile, so existing sessions on all four portals are reused) |
 | Slack channel | `#job-alert` (private; channel ID `C0CN4CLGT5H`; if that ID fails, re-find it with `slack_search_channels`) |
 | Max jobs per alert | 15 across all portals (top by match %), unless the user asks for more |
 | **Freshness rule** | **Skip jobs posted more than 2 weeks ago** (all portals) |
 | **Location priority** | **Noida and Remote rank highest**; Gulf locations are acceptable for Naukrigulf (see `references/match-scoring.md`) |
-| **Apply threshold** | **Match ≥ 70%** (Good/Strong) on LinkedIn and iimjobs; **≥ 60% on Naukrigulf** (Gulf jobs lose 8 location points by design, so 70% was unreachable). Below that: alerted, not applied |
+| **Apply threshold** | **Match ≥ 70%** (Good/Strong) on LinkedIn, Naukri.com and iimjobs; **≥ 60% on Naukrigulf** (Gulf jobs lose 8 location points by design, so 70% was unreachable). Below that: alerted, not applied |
 | **Apply cap** | At most 10 applications per portal per run |
 | Profile cache | `~/.linkedin-job-fetch/profile-cache.json`, valid for 7 days |
 | Application tracker | `~/.linkedin-job-fetch/applications.json` (status of every job ever applied/attempted) |
-| **Resume** | `Anupam Prasad - Delivery Manager Resume.pdf` (updated 2026-12-18). Already uploaded to LinkedIn saved resumes and the Naukrigulf profile CV; local copy `~/.linkedin-job-fetch/Anupam Prasad - Delivery Manager Resume.pdf`. Always apply with this one |
+| **Resume** | `Anupam Prasad - Delivery Manager Resume.pdf` (updated 2026-12-18). Already uploaded to LinkedIn saved resumes and as the profile CV on Naukri.com, Naukrigulf and iimjobs; local copy `~/.linkedin-job-fetch/Anupam Prasad - Delivery Manager Resume.pdf`. Always apply with this one |
 | Apply answers | `~/.linkedin-job-fetch/apply-answers.json` (template: `references/apply-answers.example.json`) |
 
 Per-portal URLs, login checks, extraction and apply steps are in **`references/portals.md`**. Read it before Step 2.
@@ -40,7 +40,7 @@ Login check (every run, per portal — URLs in `references/portals.md`): if the 
 ## Browser rules (important)
 
 1. **Use one dedicated tab.** Open it with `open_url` (`new_tab: true`) / `tabs_create_mcp`, get its ID once, and pass that tab ID on **every** later call. Never rely on "the current tab". Close the dedicated tab at the end.
-2. **Touch only the three portals** (LinkedIn includes its feed and post search). Never read, script or navigate the user's other tabs.
+2. **Touch only the four portals** (LinkedIn includes its feed and post search). Never read, script or navigate the user's other tabs.
 3. **Wait for SPAs to render.** If page text is empty or very short (< ~1,000 chars), read again. Retry up to 3 times, then report it.
 4. **Intermittent error.** "Chrome is not running" after tabs were listed fine usually means a transient failure or that Chrome's *View → Developer → Allow JavaScript from Apple Events* (macOS) is off. Retry once; if it persists, tell the user.
 5. **`execute_javascript` quirks.** Always return a string (`JSON.stringify(...)`). No `await`/`setTimeout`: wait by making another call. Clicking with the Control Chrome connector is done with `element.click()` in JavaScript; with Claude in Chrome use its click action.
@@ -81,17 +81,18 @@ Canonical link is `https://www.linkedin.com/jobs/view/<id>/`. Cards that say **"
 ### Step 1 — Read the profile (matching baseline)
 Unless a fresh cache exists, open the LinkedIn profile in the dedicated tab and read headline, current title, years of experience, skills, industries, location, and "open to" titles/locations. Combine with `profile.json`. Write the cache if possible. Read the tracker and apply-answers files.
 
-### Step 2 — Collect listings from all three portals (aim for 25+ LinkedIn, 15+ each elsewhere)
-For each portal, in this order — **LinkedIn → Naukrigulf → iimjobs** — do the login check, then collect cards as described in `references/portals.md`:
+### Step 2 — Collect listings from all four portals (aim for 25+ LinkedIn, 15+ each elsewhere)
+For each portal, in this order — **LinkedIn → Naukri.com → Naukrigulf → iimjobs** — do the login check, then collect cards as described in `references/portals.md`:
 1. **LinkedIn** — https://www.linkedin.com/jobs/ ("Jobs that match your profile" / "More jobs for you"), plus searches `https://www.linkedin.com/jobs/search-results/?keywords=<role> <place>&f_TPR=r1209600&f_AL=true` for `Technical Program Manager`, `Delivery Manager`, `Program Manager` with `Noida` and `remote` (see "LinkedIn: scrolling and extracting cards").
-2. **Naukrigulf** — https://www.naukrigulf.com/jobseeker/recojobs (recommended jobs), plus a keyword search for the same roles if the reco list is thin.
-3. **iimjobs** — the logged-in recommended / "Jobs for you" feed, plus a search for the same roles filtered to the user's experience band (12–20 yrs) and Noida / Delhi NCR / Remote.
+2. **Naukri.com** — https://www.naukri.com/mnjuser/recommendedjobs plus the searches in `references/portals.md` §5, read with `references/naukri-extract.js`.
+3. **Naukrigulf** — https://www.naukrigulf.com/jobseeker/recojobs (recommended jobs), plus a keyword search for the same roles if the reco list is thin.
+4. **iimjobs** — the logged-in recommended / "Jobs for you" feed, plus a search for the same roles filtered to the user's experience band (12–20 yrs) and Noida / Delhi NCR / Remote.
 
 Tag each card with its `portal` and portal job ID. De-duplicate within a portal by job ID, and across portals by normalised company + title (keep the version whose portal the skill can apply on, preferring LinkedIn Easy Apply).
 
-4. **LinkedIn feed (hiring posts)** — after LinkedIn Jobs, in the same tab: run `references/linkedin-feed-extract.js` on the home feed and on each post-search URL in `references/portals.md` §4, then follow that section's per-post steps (filter real openings, extract role/company/location/experience/how to apply, move posts linking a LinkedIn job into the job list, score the rest). Skip posts already in the tracker as `feed_post`.
+5. **LinkedIn feed (hiring posts)** — after LinkedIn Jobs, in the same tab: run `references/linkedin-feed-extract.js` on the home feed and on each post-search URL in `references/portals.md` §4, then follow that section's per-post steps (filter real openings, extract role/company/location/experience/how to apply, move posts linking a LinkedIn job into the job list, score the rest). Skip posts already in the tracker as `feed_post`.
 
-**Drop** any job whose tracker status is `applied` or `already_applied`, and any card the portal itself marks "Applied".
+**Drop** any job whose tracker status is `applied` or `already_applied`, and any card the portal itself marks "Applied". The same opening is often on several portals: also drop a job whose normalised company + title already has `applied`/`already_applied` in the tracker under **another** portal, so the same employer never gets two applications.
 
 ### Step 3 — Apply the freshness filter (before opening anything)
 - **Keep:** minutes, hours, days, "1 week"/"2 weeks" ago, or a posted date within the last 14 days.
@@ -106,7 +107,7 @@ Pre-rank by title fit and location (Noida/Remote first), then open about 10–15
 - **Experience required** (description, else the portal's experience field, else `Not specified`)
 - **Salary** only if shown, else `Not disclosed`. Never estimate.
 - **Posted** age, **key skills / mandatory certifications**
-- **Apply type**: `easy_apply` (LinkedIn Easy Apply), `portal_apply` (Naukrigulf / iimjobs in-site Apply), or `external` (redirects to a company site)
+- **Apply type**: `easy_apply` (LinkedIn Easy Apply), `portal_apply` (Naukri.com / Naukrigulf / iimjobs in-site Apply), or `external` (redirects to a company site)
 
 ### Step 5 — Compute Profile Match %
 Use `references/match-scoring.md` (skills 45, title 20, experience 10, **location 20**, industry 5). Experience fit matters: a role whose required range is far below or above the user's ~16 years scores low. Round, add a one-line reason. Drop anything under 50%, unless fewer than 3 jobs remain.
@@ -122,7 +123,7 @@ The **apply list** is every kept job at or above its portal's apply threshold (7
 
 ### Step 7 — Apply
 For each job in the apply list, follow the portal's apply steps in `references/portals.md`. General rules:
-- **Resume**: always apply with the configured resume (`Anupam Prasad - Delivery Manager Resume.pdf`). On LinkedIn select it in the Resume step (it is in the saved resumes; it is the newest, but check the name). Naukrigulf and iimjobs use the profile CV. If a portal asks for a CV upload during apply, upload only that file from `~/.linkedin-job-fetch/`; if the upload is refused, mark `needs_input` ("resume upload needed"). Use the contact details saved on the portal and never edit the rest of the profile.
+- **Resume**: always apply with the configured resume (`Anupam Prasad - Delivery Manager Resume.pdf`). On LinkedIn select it in the Resume step (it is in the saved resumes; it is the newest, but check the name). Naukri.com, Naukrigulf and iimjobs use the profile CV. If a portal asks for a CV upload during apply, upload only that file from `~/.linkedin-job-fetch/`; if the upload is refused, mark `needs_input` ("resume upload needed"). Use the contact details saved on the portal and never edit the rest of the profile.
 - **Screening questions**: answer only from `apply-answers.json` and the profile (e.g. total years of experience = 16). For a skill-specific "years with X" question, use the profile's years only when the skill is clearly in the profile; otherwise leave the job. **Never guess, never invent, never tick a box the answers file doesn't support.** If any required question can't be answered → close the dialog without submitting, mark `needs_input` with the question text in `note`.
 - Before the final **Submit**, read the review step to confirm it is the right job and that the resume shown is `Anupam Prasad - Delivery Manager Resume.pdf`. After submitting, confirm success from the page ("Application sent", "Applied", "Successfully applied"). Only then mark `applied`.
 - Portal already shows "Applied" → `already_applied`.
@@ -131,13 +132,13 @@ For each job in the apply list, follow the portal's apply steps in `references/p
 - **Stop applying on that portal** at any CAPTCHA, OTP, "unusual activity", rate-limit or daily-limit message. Mark the remaining jobs `failed` (note: "stopped: <reason>"), report it, and continue with the next portal.
 
 ### Step 8 — Send the Slack alert to #job-alert
-Load Slack tools via `tool_search` ("slack send message"), then `slack_send_message` with `channel_id` = `C0CN4CLGT5H`. Follow `references/slack-format.md`: one message covering all three portals, each job showing its **portal** and **application status** (`:white_check_mark: Applied`, etc.), plus a summary line of applications sent, then the **"From your LinkedIn feed"** section (top 10 hiring posts with role, company, location, experience, who posted, how to apply and the post link). Write each feed post to the tracker as `feed_post` after the message is sent. This Slack tool takes standard Markdown (`**bold**`, `[text](url)`), not Slack's native `*bold*` / `<url|text>`.
+Load Slack tools via `tool_search` ("slack send message"), then `slack_send_message` with `channel_id` = `C0CN4CLGT5H`. Follow `references/slack-format.md`: one message covering all four portals, each job showing its **portal** and **application status** (`:white_check_mark: Applied`, etc.), plus a summary line of applications sent, then the **"From your LinkedIn feed"** section (top 10 hiring posts with role, company, location, experience, who posted, how to apply and the post link). Write each feed post to the tracker as `feed_post` after the message is sent. This Slack tool takes standard Markdown (`**bold**`, `[text](url)`), not Slack's native `*bold*` / `<url|text>`.
 
 ### Step 9 — Clean up and confirm in chat
 Close the dedicated tab. Reply in 3–5 lines: jobs scanned per portal, hiring posts found in the feed, how many skipped as older than 2 weeks, **how many applied (per portal)**, how many need the user's input (and which questions), the top match, and the Slack message link. Mention any portal that was skipped and why.
 
 ## If nothing is found
-Scheduled run: post one short line to #job-alert ("No new matching jobs in the last 2 weeks on LinkedIn, Naukrigulf or iimjobs"). Interactive run: tell the user in chat.
+Scheduled run: post one short line to #job-alert ("No new matching jobs in the last 2 weeks on LinkedIn, Naukri.com, Naukrigulf or iimjobs"). Interactive run: tell the user in chat.
 
 ## Guardrails
 - **Feed is read-only.** Never like, comment on, repost or follow a post, DM its author, or email the address in it. Expanding "…more" inside a post is the only click.

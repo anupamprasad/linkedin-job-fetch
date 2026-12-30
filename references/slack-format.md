@@ -2,14 +2,14 @@
 
 The Slack connector's `slack_send_message` takes **standard Markdown**: `**bold**`, `_italic_`, `[text](url)`, `>` quotes, `---` rules, emoji shortcodes. Do NOT use Slack-native `*bold*` or `<url|text>` here.
 
-Send ONE message covering all three portals, so there is a single notification. If it would exceed ~3,500 characters, post the header, the apply summary and the top 5 as the main message and the rest as a thread reply (`thread_ts`).
+Send ONE message covering all four portals, so there is a single notification. If it would exceed ~3,500 characters, post the header, the apply summary and the top 5 as the main message and the rest as a thread reply (`thread_ts`).
 
 ## Template
 
 ```
 :briefcase: **Job Matches — {Day, DD Mon YYYY}**
-Found **{N}** relevant jobs across LinkedIn ({a}), Naukrigulf ({b}), iimjobs ({c}) · sorted by profile match
-:rocket: **Applied to {k} jobs** — LinkedIn {x} · Naukrigulf {y} · iimjobs {z}{ · :pencil2: {m} need your input}
+Found **{N}** relevant jobs across LinkedIn ({a}), Naukri.com ({n}), Naukrigulf ({b}), iimjobs ({c}) · sorted by profile match
+:rocket: **Applied to {k} jobs** — LinkedIn {x} · Naukri.com {w} · Naukrigulf {y} · iimjobs {z}{ · :pencil2: {m} need your input}
 
 ---
 
@@ -41,7 +41,7 @@ Found **{N}** relevant jobs across LinkedIn ({a}), Naukrigulf ({b}), iimjobs ({c
 **F2. ...**
 
 ---
-_Match % is an estimate from your profile vs. the job description. Scanned {s} jobs, skipped {o} older than 2 weeks. {Portal skipped: reason.} Sources: LinkedIn, Naukrigulf, iimjobs · {HH:MM IST}_
+_Match % is an estimate from your profile vs. the job description. Scanned {s} jobs, skipped {o} older than 2 weeks. {Portal skipped: reason.} Sources: LinkedIn, Naukri.com, Naukrigulf, iimjobs · {HH:MM IST}_
 ```
 
 ## Feed-posts section
@@ -69,7 +69,7 @@ _Match % is an estimate from your profile vs. the job description. Scanned {s} j
 - Only the job title, match and status are bold; the link is always the last line of a block.
 - Salary in the units the portal shows (₹ LPA, AED/month, $/year). No conversion, no estimates.
 - Missing field → `Not specified` (salary → `Not disclosed`). Never drop the line.
-- Link text is descriptive (`View on LinkedIn` / `View on Naukrigulf` / `View on iimjobs`), never a bare long URL; strip tracking parameters.
+- Link text is descriptive (`View on LinkedIn` / `View on Naukri.com` / `View on Naukrigulf` / `View on iimjobs`), never a bare long URL; strip tracking parameters.
 - Max 15 jobs; one message plus at most one thread reply.
 - Only jobs posted within the last 2 weeks appear. Noida/Remote jobs rank first among equal matches.
 - Never include screening answers (CTC, notice period) in Slack.

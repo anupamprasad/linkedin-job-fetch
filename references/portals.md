@@ -1,4 +1,4 @@
-# Portal Guide — LinkedIn · Naukrigulf · iimjobs · LinkedIn feed
+# Portal Guide — LinkedIn · Naukrigulf · iimjobs · LinkedIn feed · Naukri.com
 
 Per-portal URLs, login check, listing extraction and apply flow. Portal markup changes often, so these steps find things **by visible text**, not by brittle class names. If a step doesn't match what's on screen, read the page text, adapt, and note it in the chat summary.
 
@@ -127,6 +127,32 @@ Recruiters and hiring managers often announce openings as **posts** ("We're hiri
 5. Tracker key `linkedin-post:<urn>`, status `feed_post` (alerted, not applied), so the same post isn't alerted again on later runs.
 
 **Never** apply through a feed post: don't send the email, DM the author, comment, or open external forms. The user follows up from the Slack link.
+
+---
+
+## 5. Naukri.com
+
+India's main job portal; a separate site and account from Naukrigulf. Tracker key `naukri:<job_id>`, portal name `Naukri.com`.
+
+| | |
+|---|---|
+| Login check | https://www.naukri.com/mnjuser/recommendedjobs shows "Recommended jobs for you" (not a login form) |
+| Listings | 1. https://www.naukri.com/mnjuser/recommendedjobs <br>2. Searches, last 15 days, for the user's 16 years: `https://www.naukri.com/<role>-jobs-in-noida?experience=16&jobAge=15` and `https://www.naukri.com/<role>-jobs?experience=16&jobAge=15&wfhType=2` (remote), with `<role>` = `technical-program-manager`, `delivery-manager`, `program-manager`, `technical-project-manager` |
+| Extractor | `references/naukri-extract.js`: wait ~5 s after the page loads, then run it whole. If it reports 0 cards, wait and retry once. Output is cut at ~1,000 characters (about 4 jobs): the first line gives the count, so read the rest from the same page with `jobs.slice(4,8).join("\n")`, `jobs.slice(8,12)…` until all are read |
+| Job link | `https://www.naukri.com/job-listings-<slug>-<id>`; job ID = the trailing 12 digits |
+| Apply type | Job page button `#apply-button` "Apply" → `portal_apply`; `#company-site-button` "Apply on company site" → `external`. Neither is on the card, so open the job. Walk-in jobs → `external` |
+
+Search is loose (architects and developers show up for "technical program manager"), so the extractor filters by title. `jobAge=15` still needs the 2-week freshness check.
+
+**Before applying**, open https://www.naukri.com/myapply/historypage once per run: it lists what the user already applied to on Naukri.com. A job with the same title + company there → `already_applied`.
+
+**Apply flow**
+1. Open the job page; check title and company match the apply list, and read the full description for the final score. "Applied" shown instead of the button → `already_applied`.
+2. **Clicking Apply submits straight away when the recruiter has no questions; there is no review step.** So click it only for a job already on the apply list (interactive runs: only after the user's confirmation), once, and never click it to "see what happens".
+3. If a question panel (chat style, one question at a time) opens, the application is not sent until it is finished. Answer from the answers file per "Answer mapping", pressing Save after each. If a question can't be answered honestly, close the panel with its × and mark `needs_input` with the question text.
+4. Success = the page says "You have successfully applied" / "Applied to …" or the button turns to "Applied". Not visible → look for the job on the history page. Only then mark `applied`; otherwise `failed` ("no confirmation").
+5. The profile CV is `Anupam Prasad - Delivery Manager Resume.pdf` (seen on the profile 2026-12-30). If a prompt asks to update the profile, CV or skills, skip it; if it can't be skipped, `needs_input`.
+6. Never use: the multi-select checkboxes + bulk **Apply** on the recommended page, "Apply with an AI resume", Naukri Pro / Naukri 360 auto-apply or any paid service, **Save**, **Hide**, "Send me jobs like this", recruiter chat.
 
 ---
 

@@ -12,10 +12,10 @@ Score each job 0–100 by summing the components below, then round to a whole nu
 
 Why location is 20: the user is based in Noida, so Noida and remote roles are the practical ones. A strong skills match in another city should still show, but it will rank below a similar Noida or remote role.
 
-The same rubric applies to all three portals (LinkedIn, Naukrigulf, iimjobs), so scores are comparable in one ranked list. On iimjobs the experience band is often in the title, e.g. "(12-18 yrs)"; use it for Experience fit.
+The same rubric applies to all four portals (LinkedIn, Naukri.com, Naukrigulf, iimjobs), so scores are comparable in one ranked list. On iimjobs the experience band is often in the title, e.g. "(12-18 yrs)"; use it for Experience fit.
 
 ## Apply threshold
-LinkedIn and iimjobs: only jobs with Match ≥ 70% (Good or Strong) are applied to.
+LinkedIn, Naukri.com and iimjobs: only jobs with Match ≥ 70% (Good or Strong) are applied to.
 **Naukrigulf: Match ≥ 60%.** Its jobs are almost all in the Gulf, which scores 12 of 20 for location, so a perfect Gulf match tops out around 92% and a typical good one lands at 55–68%. The user opted into Gulf roles and approved a 60% Naukrigulf job on 2026-12-07, so the bar is 60% there.
 Jobs under their portal's threshold are shown in the alert with status `Not applied (below <threshold>%)`.
 
