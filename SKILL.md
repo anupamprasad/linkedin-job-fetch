@@ -1,12 +1,12 @@
 ---
 name: linkedin-job-fetch
-description: Fetch relevant job matches for the user from four portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukri.com, Naukrigulf recommended jobs and iimjobs — plus hiring posts in the user's LinkedIn feed ("We're hiring a Delivery Manager…") — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to the good matches (LinkedIn Easy Apply, Naukri.com Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, check the LinkedIn feed for hiring posts, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
+description: Fetch relevant job matches for the user from four portals — LinkedIn Jobs (profile linkedin.com/in/prasad-a, account anupam200@gmail.com), Naukri.com, Naukrigulf recommended jobs and iimjobs — plus hiring posts in the user's LinkedIn feed ("We're hiring a Delivery Manager…") — using a Chrome browser tool, score each against the user's profile and experience (Noida and remote roles weighted higher), skip jobs older than 2 weeks, apply to every match of 50%+ (LinkedIn Easy Apply, Naukri.com Apply, Naukrigulf Apply, iimjobs Apply), record each application's status, and post one scannable alert to the Slack channel #job-alert with portal, company, role, link, experience, match %, location, salary and application status. Use whenever the user asks to check, fetch, find, scan or apply to jobs, run the job alert, send job matches to Slack, check the LinkedIn feed for hiring posts, or says "linkedin-job-fetch" — even if they don't name a portal or Slack (e.g. "any new jobs for me today?", "apply to matching jobs").
 compatibility: Needs a Chrome browser tool (Claude in Chrome preferred for applying, or the Control Chrome connector with execute_javascript) and the Slack connector. Filesystem access (Cowork / Claude Code) for the profile cache, the application tracker and the apply-answers file.
 ---
 
 # Job Fetch & Apply (LinkedIn · Naukri.com · Naukrigulf · iimjobs + LinkedIn feed) → Slack Alert
 
-Reads the user's personalised job listings on four portals and the hiring posts in their LinkedIn feed through Chrome, scores them against the user's profile, applies to the good matches, records the outcome, and posts one digest to Slack.
+Reads the user's personalised job listings on four portals and the hiring posts in their LinkedIn feed through Chrome, scores them against the user's profile, applies to every match of 50% or more, records the outcome, and posts one digest to Slack.
 
 ## Fixed configuration
 
@@ -20,8 +20,8 @@ Reads the user's personalised job listings on four portals and the hiring posts 
 | Max jobs per alert | 15 across all portals (top by match %), unless the user asks for more |
 | **Freshness rule** | **Skip jobs posted more than 2 weeks ago** (all portals) |
 | **Location priority** | **Noida and Remote rank highest**; Gulf locations are acceptable for Naukrigulf (see `references/match-scoring.md`) |
-| **Apply threshold** | **Match ≥ 70%** (Good/Strong) on LinkedIn, Naukri.com and iimjobs; **≥ 60% on Naukrigulf** (Gulf jobs lose 8 location points by design, so 70% was unreachable). Below that: alerted, not applied |
-| **Apply cap** | At most 10 applications per portal per run |
+| **Apply threshold** | **Match ≥ 50% on every portal** (set by the user on 2026-12-31; was 70%, Naukrigulf 60%). Below that: not applied |
+| **Apply cap** | None: apply to every job at or above the threshold, best match first. A portal's own limit, CAPTCHA or "unusual activity" message still stops that portal |
 | Profile cache | `~/.linkedin-job-fetch/profile-cache.json`, valid for 7 days |
 | Application tracker | `~/.linkedin-job-fetch/applications.json` (status of every job ever applied/attempted) |
 | **Resume** | `Anupam Prasad - Delivery Manager Resume.pdf` (updated 2026-12-18). Already uploaded to LinkedIn saved resumes and as the profile CV on Naukri.com, Naukrigulf and iimjobs; local copy `~/.linkedin-job-fetch/Anupam Prasad - Delivery Manager Resume.pdf`. Always apply with this one |
@@ -71,7 +71,7 @@ Canonical link is `https://www.linkedin.com/jobs/view/<id>/`. Cards that say **"
     "url":"https://www.linkedin.com/jobs/view/4123456789/","score":88,
     "status":"applied","status_at":"2026-12-07T10:12:00+05:30","note":""}}
   ```
-  Statuses: `applied` · `already_applied` · `feed_post` (LinkedIn feed post, key `linkedin-post:<urn>`, alerted only) · `needs_input` · `external_apply` · `below_threshold` · `failed` · `skipped_cap` · `skipped_by_user`. Read it at the start of every run; write it after every application attempt (not only at the end), so a crash doesn't lose status.
+  Statuses: `applied` · `already_applied` · `feed_post` (LinkedIn feed post, key `linkedin-post:<urn>`, alerted only) · `needs_input` · `external_apply` · `below_threshold` · `failed` · `skipped_cap` (old runs only; there is no cap now) · `skipped_by_user`. Read it at the start of every run; write it after every application attempt (not only at the end), so a crash doesn't lose status.
 - **Apply answers** — `~/.linkedin-job-fetch/apply-answers.json`, filled in by the user from `references/apply-answers.example.json` (notice period, current/expected CTC, relocation, work authorisation, etc.). The skill only ever reads it. If it's missing, tell the user once and still apply where no extra questions are asked.
 - **Never store** passwords, cookies, tokens, OTPs, phone, email, or full profile text in any of these files.
 - **No access to the user's files** (e.g. Claude in Chrome alone): skip caching; keep the tracker in memory for this run, and in the Slack alert rely on the portal's own "Applied" badge to avoid re-applying.
@@ -94,6 +94,8 @@ Tag each card with its `portal` and portal job ID. De-duplicate within a portal 
 
 **Drop** any job whose tracker status is `applied` or `already_applied`, and any card the portal itself marks "Applied". The same opening is often on several portals: also drop a job whose normalised company + title already has `applied`/`already_applied` in the tracker under **another** portal, so the same employer never gets two applications.
 
+**Re-check** jobs tracked as `below_threshold` or `skipped_cap`: if one is listed again, is still within 2 weeks and scores ≥ 50%, it goes on the apply list (many were skipped under the old 70%/60% bar).
+
 ### Step 3 — Apply the freshness filter (before opening anything)
 - **Keep:** minutes, hours, days, "1 week"/"2 weeks" ago, or a posted date within the last 14 days.
 - **Skip:** 3 weeks / 1 month or older (or a date older than 14 days).
@@ -101,7 +103,7 @@ Tag each card with its `portal` and portal job ID. De-duplicate within a portal 
 - Age missing → open the job; if still unknown, keep it and mark `Posted: Not specified`.
 
 ### Step 4 — Extract details for the best candidates
-Pre-rank by title fit and location (Noida/Remote first), then open about 10–15 LinkedIn candidates and 6–10 per other portal. Capture:
+Pre-rank by title fit and location (Noida/Remote first), then open every role-matching candidate that could reach 50%, up to about 20 per portal (new jobs first, then re-checks). If more are left over, say how many in the final summary; they are picked up on the next run. Capture:
 - **Portal**, **company**, **title**, **URL** (canonical, tracking params stripped)
 - **Location** and Remote/Hybrid/On-site
 - **Experience required** (description, else the portal's experience field, else `Not specified`)
@@ -113,11 +115,10 @@ Pre-rank by title fit and location (Noida/Remote first), then open about 10–15
 Use `references/match-scoring.md` (skills 45, title 20, experience 10, **location 20**, industry 5). Experience fit matters: a role whose required range is far below or above the user's ~16 years scores low. Round, add a one-line reason. Drop anything under 50%, unless fewer than 3 jobs remain.
 
 ### Step 6 — Rank & pick the apply list
-Sort by Match % desc; ties go to Noida/Remote, then recency. Keep the top 15 for the alert.
-The **apply list** is every kept job at or above its portal's apply threshold (70%; Naukrigulf 60%), apply type `easy_apply` or `portal_apply`, not already applied, up to 10 per portal. Everything else gets a status now:
-- below the portal's apply threshold → `below_threshold`
+Sort by Match % desc; ties go to Noida/Remote, then recency. The top 15 go in the main alert.
+The **apply list** is every scored job with Match ≥ 50%, on any portal, with apply type `easy_apply` or `portal_apply` and not already applied. It is **not** limited to the 15 jobs in the alert. Work through it best match first. Everything else gets a status now:
+- Match under 50% → `below_threshold`
 - `external` apply → `external_apply` (link only; never fill company career sites)
-- over the per-portal cap → `skipped_cap`
 
 **Confirm once (interactive runs only):** before the first submission, list the apply list in chat in one compact block (portal · company · title · match %) and ask "Apply to these N jobs?". If the user's message that started the run already said to apply (e.g. "fetch and apply"), or the run is the user's scheduled task configured to apply, skip the question. If the user removes jobs, mark them `skipped_by_user` and don't apply.
 
@@ -145,7 +146,7 @@ Scheduled run: post one short line to #job-alert ("No new matching jobs in the l
 - **Apply is the only write action.** The skill may click Easy Apply / Apply / Next / Review / Submit for jobs on the apply list. Never click Save, Follow, Message, Connect, "Promote", paid/premium upsells, and never change the user's profile, job preferences or alert settings (the only exception is selecting/uploading the configured resume, above).
 - **No new accounts, no external career sites, no payments; the only file ever uploaded is the configured resume.** Jobs that redirect off-portal are alerted with a link only.
 - **Honest answers only.** Every screening answer must come from `apply-answers.json` or the profile. When in doubt, `needs_input`.
-- **Light touch.** One pass, at most ~20 page loads per portal plus the apply flows, at most 10 applications per portal per run, normal pacing, no looped reruns. Portal terms restrict automation; stay on the user's own feeds and accounts.
+- **Light touch.** One pass, at most ~20 page loads per portal plus the apply flows, normal pacing (a few seconds between applications), no looped reruns. Portal terms restrict automation; stay on the user's own feeds and accounts.
 - **Stop on friction.** CAPTCHA, OTP, rate-limit or "unusual activity" → stop that portal, report, let the user decide.
 - **Privacy.** Post only job info and application status to Slack: no contact details, CTC answers, credentials or screenshots.
 - **Accuracy over completeness.** Prefer `Not specified` to a guess, and never mark `applied` without seeing the portal's confirmation.

@@ -59,7 +59,7 @@ _Match % is an estimate from your profile vs. the job description. Scanned {s} j
 | `already_applied` | `:ballot_box_with_check: **Already applied earlier**` |
 | `needs_input` | `:pencil2: **Not applied — needs your input:** {short question}` |
 | `external_apply` | `:arrow_upper_right: **Apply on company site**` |
-| `below_threshold` | `:heavy_minus_sign: **Not applied (below 70%)**` (Naukrigulf: `below 60%`) |
+| `below_threshold` | `:heavy_minus_sign: **Not applied (below 50%)**` |
 | `skipped_cap` / `skipped_by_user` | `:heavy_minus_sign: **Not applied (skipped)**` |
 | `failed` | `:x: **Apply failed:** {short note}` |
 
@@ -70,7 +70,7 @@ _Match % is an estimate from your profile vs. the job description. Scanned {s} j
 - Salary in the units the portal shows (₹ LPA, AED/month, $/year). No conversion, no estimates.
 - Missing field → `Not specified` (salary → `Not disclosed`). Never drop the line.
 - Link text is descriptive (`View on LinkedIn` / `View on Naukri.com` / `View on Naukrigulf` / `View on iimjobs`), never a bare long URL; strip tracking parameters.
-- Max 15 jobs; one message plus at most one thread reply.
+- Max 15 jobs in full; one message plus at most one thread reply. If more than 15 jobs were applied to or need input, list the rest in the thread reply, one line each: `{Title} · {Company} · {Portal} · {Match}% · {Status} · [View]({url})`. Every application sent must be visible in Slack.
 - Only jobs posted within the last 2 weeks appear. Noida/Remote jobs rank first among equal matches.
 - Never include screening answers (CTC, notice period) in Slack.
 - Match emoji/label: 85–100 :large_green_circle: Strong · 70–84 :large_yellow_circle: Good · 50–69 :large_orange_circle: Partial.

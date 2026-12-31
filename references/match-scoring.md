@@ -15,9 +15,9 @@ Why location is 20: the user is based in Noida, so Noida and remote roles are th
 The same rubric applies to all four portals (LinkedIn, Naukri.com, Naukrigulf, iimjobs), so scores are comparable in one ranked list. On iimjobs the experience band is often in the title, e.g. "(12-18 yrs)"; use it for Experience fit.
 
 ## Apply threshold
-LinkedIn, Naukri.com and iimjobs: only jobs with Match ≥ 70% (Good or Strong) are applied to.
-**Naukrigulf: Match ≥ 60%.** Its jobs are almost all in the Gulf, which scores 12 of 20 for location, so a perfect Gulf match tops out around 92% and a typical good one lands at 55–68%. The user opted into Gulf roles and approved a 60% Naukrigulf job on 2026-12-07, so the bar is 60% there.
-Jobs under their portal's threshold are shown in the alert with status `Not applied (below <threshold>%)`.
+**Match ≥ 50% on all four portals** (LinkedIn, Naukri.com, Naukrigulf, iimjobs), with no cap on the number of applications. Set by the user on 2026-12-31; it replaces 70% (Naukrigulf 60%).
+Score from the full job description, never from the card alone, and don't round a 49 up: at this bar the score decides whether an application is sent.
+A job under 50% that still appears in the alert has status `Not applied (below 50%)`.
 
 ## Labels shown in Slack
 
